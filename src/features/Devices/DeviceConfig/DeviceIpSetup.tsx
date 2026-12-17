@@ -1,24 +1,25 @@
-import { AxiosError } from "axios";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Label } from "@/components/ui/label";
-import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import { Input } from "@/components/ui/input";
-import { CpuChipIcon, GlobeAltIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
+import { ComputerDesktopIcon, CpuChipIcon, GlobeAltIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import { WaterLoader } from "@/components/ui/water-loader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { edgeConfigApi } from "../../../api/edgeConfig/edgeConfigApi";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
-import { getErrorMessage } from "@/lib/errors";
 import Badge, { BadgeColor } from "../../../components/Typography/Badge";
-import { edgeConfigApiHooks } from "../../../api/edgeConfig/edgeConfigApiHooks";
 import { CMD_PROXY_MODULE_NAME } from "@/api/edgeConfig/moduleNames";
-import { InterfaceData, IpConfig } from "../../../api/edgeConfig/interfaces";
 import { withPermissionRequiredTooltip } from "@/features/authorization/permissions/withPermissionRequiredTooltip";
 import { PERMISSION_KEYS } from "@/features/authorization/permissions/permission-keys";
+import type { DeviceConfigChange } from "@/api/edgeConfig/deviceConfigState";
+import { cn } from "@/lib/utils";
+import { CHANGED_CARD_CLASS, CHANGED_FIELD_CLASS, DIRTY_FIELD_CLASS, formatOldValue, getLanChanges, type InterfaceChanges, type LanInterfaceName } from "./state/deviceConfigChanges";
+import { deviceConfigMessages as msg } from "./state/deviceConfigMessages";
+import type { LanFormIface } from "./state/sectionForms";
+import { SaveErrorAlert } from "./state/SectionFeedback";
+import { useSaveDeviceConfigSection, useSectionForm } from "./state/useSectionForm";
 
 interface NetworkInfo {
   interface_state: string;
@@ -29,125 +30,101 @@ interface NetworkInfo {
   current_dns: string | Array<string>;
 }
 
-const removeNullFieldsFromIpConfig = (ipConf: IpConfig) => {
-  if (!ipConf.ip) {
-    delete ipConf.ip;
-  }
-  if (!ipConf.subnet) {
-    delete ipConf.subnet;
-  }
-  if (!ipConf.gw) {
-    delete ipConf.gw;
-  }
-  if (!ipConf.dns) {
-    delete ipConf.dns;
-  }
-}
-
 const GuardedButton = withPermissionRequiredTooltip(Button);
 
-export default function DeviceIpSetup() {
+const LAN_FORMS: { name: LanInterfaceName; title: string; icon: React.ReactNode }[] = [
+  { name: "lan1", title: "LAN1", icon: <ComputerDesktopIcon className="h-5 w-5" /> },
+  { name: "lan2", title: "LAN2", icon: <GlobeAltIcon className="h-5 w-5" /> },
+  { name: "lan3", title: "LAN3", icon: <CpuChipIcon className="h-5 w-5" /> },
+];
+
+const changedTitle = (change: DeviceConfigChange | undefined) => {
+  const old = formatOldValue(change);
+  return old === undefined ? undefined : msg.changes.currentOnDevice(old);
+};
+
+export default function DeviceIpSetup({ activeInterface }: { activeInterface?: LanInterfaceName }) {
   const { deviceId } = useParams();
   if (!deviceId) throw new Error("No deviceId provided in URL params")
-  const { isPending, isError, data, error } = edgeConfigApiHooks.useGetSmartEmsConfigLan(deviceId);
 
-  if (isPending)
-    return <LoadingState />
-
-  if (isError)
-    return <ErrorState title="Could not load the interface config" message={getErrorMessage(error)} />
-
-   // Putting the form into a child component is an easy way to make sure that data is not undefined
   return (
     <div>
-      <InterfacesForm interfaceData={data!} />
+      <InterfacesForm deviceId={deviceId} activeInterface={activeInterface} />
     </div>
   )
 }
 
 
 /**
- * Displays multiple forms and a button to submit them
+ * Displays multiple forms and a button to submit them. Saving stores the interfaces as desired config only;
+ * it is written to the device when the config is activated.
  */
-function InterfacesForm({ interfaceData }: { interfaceData: InterfaceData }) {
-  const [interfaceForm, setInterfaceForm] = useState<InterfaceData>(interfaceData);
-  const { deviceId } = useParams();
+function InterfacesForm({ deviceId, activeInterface }: { deviceId: string; activeInterface?: LanInterfaceName }) {
+  const { form, desiredForm, changes, update } = useSectionForm("lan");
+  const { save, isSaving, error } = useSaveDeviceConfigSection("lan");
+  const lanChanges = getLanChanges(changes);
 
-  const queryClient = useQueryClient()
-  const { mutate, isPending } = useMutation<any, AxiosError>({
-    mutationFn: () => {
-      const payload = {
-        lan2: interfaceForm.interfaceConfig.lan2,
-        lan3: interfaceForm.interfaceConfig.lan3
-      }
-      removeNullFieldsFromIpConfig(payload.lan2);
-      removeNullFieldsFromIpConfig(payload.lan3);
-      return edgeConfigApi.postSmartEmsConfigLan(deviceId, payload)
-    },
-    onSuccess: () => {
-      toast.success("Interface config saved. Activate the config to apply it.")
-    },
-    onError: (error: AxiosError) => {
-      toast.error(`Could not save the interface config: ${getErrorMessage(error)}`)
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['getSmartEmsConfigLan', deviceId] });
-    }
-  });
-
-  const handleSubmit = async (ev: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
-    mutate();
+    save(form);
   }
 
-  const handleChange = (interfaceName: "lan1" | "lan2" | "lan3", name: string, value: string | boolean | null) => {
-    console.log(value)
-    if (value === ""){
-      value = null
-    }
-    setInterfaceForm((prev) => {
-      return {
-        interfaceConfig: {
-          ...prev.interfaceConfig,
-          [interfaceName]: {
-            ...prev.interfaceConfig[interfaceName],
-            [name]: value
-          }
-        }
-      }
-    });
+  const handleChange = (interfaceName: LanInterfaceName, name: string, value: string | boolean) => {
+    update((prev) => ({
+      ...prev,
+      [interfaceName]: { ...prev[interfaceName], [name]: value },
+    }));
   }
+
+  const visible = LAN_FORMS.filter(({ name }) => (!activeInterface || activeInterface === name) && form[name] !== undefined);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
-        <InterfaceForm
-          interfaceName="lan2"
-          readableInterfaceName={<><GlobeAltIcon className="w-6 mr-1" />Lan-2 Internet</>}
-          interfaceForm={interfaceForm}
-          handleChange={handleChange} />
-        <InterfaceForm
-          interfaceName="lan3"
-          readableInterfaceName={<><CpuChipIcon className="w-6 mr-1" />Lan-3 Machine Network</>}
-          interfaceForm={interfaceForm}
-          handleChange={handleChange} />
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className={cn("grid gap-4", !activeInterface && "xl:grid-cols-2")}>
+        {visible.map(({ name, title, icon }) => (
+          <InterfaceForm
+            key={name}
+            interfaceName={name}
+            title={title}
+            icon={icon}
+            config={form[name] as LanFormIface}
+            desiredConfig={desiredForm[name] ?? (form[name] as LanFormIface)}
+            ifaceChanges={lanChanges[name]}
+            handleChange={handleChange} />
+        ))}
       </div>
-      <GuardedButton deviceId={deviceId} permissionKey={PERMISSION_KEYS.DEVICE_NETWORK_WRITE} type="submit" disabled={isPending}>
-        {isPending && <WaterLoader />}
-        Save
-      </GuardedButton>
+      <SaveErrorAlert error={error} />
+      <div className="flex justify-end">
+        <GuardedButton deviceId={deviceId} permissionKey={PERMISSION_KEYS.DEVICE_NETWORK_WRITE} type="submit" disabled={isSaving} aria-busy={isSaving}>
+          {isSaving && <WaterLoader />}
+          {msg.actions.save}
+        </GuardedButton>
+      </div>
     </form>
   )
 }
 
 interface InterfaceFormProps {
-  interfaceName: keyof InterfaceData["interfaceConfig"]
-  readableInterfaceName: React.ReactNode
-  interfaceForm: InterfaceData
-  handleChange: (interfaceName: keyof InterfaceData["interfaceConfig"], name: string, value: string | boolean) => void
+  interfaceName: LanInterfaceName
+  title: string
+  icon: React.ReactNode
+  /** The form values: unsaved edits if any, otherwise the saved ones. */
+  config: LanFormIface
+  /** The saved (desired) values, to tell unsaved edits apart. */
+  desiredConfig: LanFormIface
+  /** Saved changes that are not applied on the device yet (yellow marks). */
+  ifaceChanges: InterfaceChanges
+  handleChange: (interfaceName: LanInterfaceName, name: string, value: string | boolean) => void
 }
 
-function InterfaceForm({ interfaceForm, interfaceName, handleChange, readableInterfaceName }: InterfaceFormProps) {
+const STATIC_FIELDS = [
+  { name: "ip", label: "IP address", placeholder: "e.g. 192.168.10.10", required: true },
+  { name: "subnet", label: "Subnet (prefix length)", placeholder: "e.g. 24", required: true },
+  { name: "gw", label: "Gateway", placeholder: "e.g. 192.168.10.1", required: false },
+  { name: "dns", label: "DNS server", placeholder: "e.g. 192.168.10.1", required: false },
+] as const;
+
+function InterfaceForm({ config, desiredConfig, ifaceChanges, interfaceName, handleChange, title, icon }: InterfaceFormProps) {
   const { deviceId } = useParams();
   const [modalData, setModalData] = useState<NetworkInfo | null>(null);
   const [moduleGuardMessage, setModuleGuardMessage] = useState<string | null>(null);
@@ -158,10 +135,8 @@ function InterfaceForm({ interfaceForm, interfaceName, handleChange, readableInt
     handleChange(interfaceName, name, value);
   }
 
-  const handleToggleChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, checked } = ev.target;
-    handleChange(interfaceName, name, checked);
-  }
+  const isDhcp = config.dhcp;
+  const isEdited = (field: keyof LanFormIface) => (config[field] ?? "") !== (desiredConfig[field] ?? "");
 
   const handleInfoClick = async () => {
     setIsLoadingModal(true)
@@ -208,57 +183,87 @@ function InterfaceForm({ interfaceForm, interfaceName, handleChange, readableInt
   }
 
   return (
-    <div className="flex flex-col gap-2">
-
-      <div className="flex font-medium">
-        {readableInterfaceName}
-        <InformationCircleIcon className="w-5 h-5 ml-2 cursor-pointer" onClick={handleInfoClick} />
+    <div className={cn("space-y-6 rounded-lg border bg-background p-5", ifaceChanges.card && CHANGED_CARD_CLASS)} data-changed={ifaceChanges.card || undefined}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">{icon}</span>
+          <h3 className="text-base font-semibold leading-none tracking-tight">{title}</h3>
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={handleInfoClick} className="text-muted-foreground">
+          <InformationCircleIcon className="h-4 w-4" />
+          Current status
+        </Button>
       </div>
 
+      <div className="flex flex-col gap-3">
+        <Label>IP configuration</Label>
+        <div
+          role="radiogroup"
+          aria-label={`${title} IP configuration`}
+          title={ifaceChanges.fields.has("dhcp") ? msg.changes.currentOnDevice(ifaceChanges.fields.get("dhcp")?.old === true ? "DHCP" : "Static") : undefined}
+          className={cn(
+            "inline-flex self-start rounded-md border bg-muted p-1 text-sm",
+            ifaceChanges.fields.has("dhcp") && CHANGED_FIELD_CLASS,
+          )}
+        >
+          {[
+            { dhcp: true, label: "Automatic (DHCP)" },
+            { dhcp: false, label: "Static" },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={isDhcp === option.dhcp}
+              onClick={() => handleChange(interfaceName, "dhcp", option.dhcp)}
+              className={`rounded px-3 py-1.5 font-medium transition-colors ${
+                isDhcp === option.dhcp
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <Label>DHCP</Label>
-      <input
-        type="checkbox"
-        name="dhcp"
-        checked={interfaceForm.interfaceConfig[interfaceName].dhcp}
-        onChange={handleToggleChange}
-      />
-
-      <Label>IP</Label>
-      <Input
-        type="text"
-        name="ip"
-        value={interfaceForm.interfaceConfig[interfaceName].ip}
-        onChange={handleFormChange}
-        disabled={interfaceForm.interfaceConfig[interfaceName].dhcp}
-      />
-
-      <Label>Subnet</Label>
-      <Input
-        type="text"
-        name="subnet"
-        value={interfaceForm.interfaceConfig[interfaceName].subnet}
-        onChange={handleFormChange}
-        disabled={interfaceForm.interfaceConfig[interfaceName].dhcp}
-      />
-
-      <Label>Gateway</Label>
-      <Input
-        type="text"
-        name="gw"
-        value={interfaceForm.interfaceConfig[interfaceName].gw}
-        onChange={handleFormChange}
-        disabled={interfaceForm.interfaceConfig[interfaceName].dhcp}
-      />
-
-      <Label>DNS</Label>
-      <Input
-        type="text"
-        name="dns"
-        value={interfaceForm.interfaceConfig[interfaceName].dns}
-        onChange={handleFormChange}
-        disabled={interfaceForm.interfaceConfig[interfaceName].dhcp}
-      />
+      {isDhcp ? (
+        <div className="flex gap-2 rounded-md border border-dashed bg-muted/40 p-3 text-sm text-muted-foreground">
+          <InformationCircleIcon className="h-5 w-5 shrink-0" />
+          <p>
+            IP address, subnet, gateway and DNS are obtained automatically from the DHCP server in this network.
+            Use <span className="font-medium text-foreground">Current status</span> to see the assigned values.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Enter the address settings for this interface manually.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {STATIC_FIELDS.map((field) => (
+              <div key={field.name} className="space-y-1.5">
+                <Label htmlFor={`${interfaceName}-${field.name}`}>
+                  {field.label}
+                  {field.required ? <span className="text-destructive"> *</span> : <span className="font-normal text-muted-foreground"> (optional)</span>}
+                </Label>
+                <Input
+                  id={`${interfaceName}-${field.name}`}
+                  type="text"
+                  name={field.name}
+                  placeholder={field.placeholder}
+                  value={config[field.name] ?? ""}
+                  className={cn(ifaceChanges.fields.has(field.name) && CHANGED_FIELD_CLASS, isEdited(field.name) && DIRTY_FIELD_CLASS)}
+                  title={changedTitle(ifaceChanges.fields.get(field.name))}
+                  onChange={handleFormChange}
+                  required={field.required}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {isLoadingModal && (
         <Dialog open>
           <DialogContent className="max-w-sm">

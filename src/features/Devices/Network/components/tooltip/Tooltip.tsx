@@ -14,15 +14,13 @@ interface props {
 
 export function Tooltip({ children, content, disabled = false }: props) {
   return (
-    <div className="">
-      <TooltipProvider>
-        <ShadTooltip>
-          <TooltipTrigger>
-            <div className={disabled ? "cursor-not-allowed" : ""}>{children}</div>
-          </TooltipTrigger>
-          <TooltipContent>{content}</TooltipContent>
-        </ShadTooltip>
-      </TooltipProvider>
-    </div>
+    <TooltipProvider>
+      <ShadTooltip>
+        <TooltipTrigger asChild disabled={disabled}>
+          {children}
+        </TooltipTrigger>
+        <TooltipContent>{content}</TooltipContent>
+      </ShadTooltip>
+    </TooltipProvider>
   );
 }

@@ -1,6 +1,10 @@
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 import VpnPage from "./VpnPage";
 import SettingsPlaceholder from "@/pages/settings/SettingsPlaceholder";
+import { usePermissions } from "@/features/authorization/permissions/use-permissions";
+import { PERMISSION_KEYS } from "@/features/authorization/permissions/permission-keys";
+import { NoPermissionsPanel } from "@/features/authorization/permissions/NoPermissionsPanel";
+import { LoadingState } from "@/components/ui/page-state";
 
 const TABS = [
   { title: "VPN", path: "vpn" },
@@ -12,6 +16,10 @@ const TABS = [
 export default function RemoteAccess() {
   const { deviceId = "" } = useParams<{ deviceId: string }>();
   const base = `/devices/${deviceId}/remote-access`;
+  const { hasPermission, noPermissionsMessage, isLoading } = usePermissions({
+    deviceId,
+    permissionKey: PERMISSION_KEYS.DEVICE_VPN_CONNECT,
+  });
 
   return (
     <div className="rounded-lg border bg-background shadow-xs">
@@ -20,17 +28,17 @@ export default function RemoteAccess() {
         <p className="text-sm text-muted-foreground">Reach this device and the assets behind it from your workstation.</p>
       </div>
 
-      <div className="flex items-start">
+      <div className="flex flex-col md:flex-row md:items-start">
         <nav
           aria-label="Remote access"
-          className="flex w-52 shrink-0 flex-col gap-1 self-stretch border-r p-3 text-sm font-medium text-muted-foreground"
+          className="flex w-full shrink-0 flex-row gap-1 overflow-x-auto border-b p-3 text-sm font-medium text-muted-foreground md:w-52 md:flex-col md:self-stretch md:border-b-0 md:border-r"
         >
           {TABS.map((tab) => (
             <NavLink
               key={tab.path}
               to={`${base}/${tab.path}`}
               className={({ isActive }) =>
-                `rounded-md px-3 py-2 transition-colors ${
+                `shrink-0 whitespace-nowrap rounded-md px-3 py-2 transition-colors ${
                   isActive ? "bg-muted text-foreground shadow-sm" : "hover:bg-muted/60 hover:text-foreground"
                 }`
               }
@@ -40,10 +48,17 @@ export default function RemoteAccess() {
           ))}
         </nav>
 
-        <div className="min-w-0 flex-1 space-y-6 p-6">
+        <div className="min-w-0 flex-1 space-y-6 p-4 sm:p-6">
           <Routes>
             <Route index element={<Navigate to={`${base}/vpn`} replace />} />
-            <Route path="vpn" element={<VpnPage deviceId={deviceId} />} />
+            <Route
+              path="vpn"
+              element={
+                isLoading ? <LoadingState label="Loading VPN access..." />
+                  : !hasPermission ? <NoPermissionsPanel>{noPermissionsMessage}</NoPermissionsPanel>
+                    : <VpnPage deviceId={deviceId} />
+              }
+            />
             <Route path="web-vnc" element={<SettingsPlaceholder title="WebVNC" description="Remote desktop access to the device in your browser." />} />
             <Route path="web-ftp" element={<SettingsPlaceholder title="WebFTP" description="Browse and transfer files on the device in your browser." />} />
             <Route

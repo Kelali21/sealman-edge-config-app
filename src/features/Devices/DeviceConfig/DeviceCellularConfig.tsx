@@ -1,159 +1,103 @@
-import { AxiosError } from "axios";
-import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import type { FormEvent } from "react";
+import { InformationCircleIcon, WifiIcon } from "@heroicons/react/24/outline";
 import { Label } from "@/components/ui/label";
-import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { WifiIcon } from "@heroicons/react/24/outline";
-import { edgeConfigApi } from "../../../api/edgeConfig/edgeConfigApi";
-import { useQuery } from "@tanstack/react-query";
-import { toast } from "react-toastify";
-import { getErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
+import { WaterLoader } from "@/components/ui/water-loader";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { withPermissionRequiredTooltip } from "@/features/authorization/permissions/withPermissionRequiredTooltip";
 import { PERMISSION_KEYS } from "@/features/authorization/permissions/permission-keys";
+import type { CellularInterfaceConfig } from "@/api/edgeConfig/deviceConfigState";
+import { cn } from "@/lib/utils";
+import { useDeviceConfigState } from "./state/context";
+import { CHANGED_CARD_CLASS, CHANGED_FIELD_CLASS, DIRTY_FIELD_CLASS } from "./state/deviceConfigChanges";
+import { deviceConfigMessages as msg } from "./state/deviceConfigMessages";
+import { SaveErrorAlert } from "./state/SectionFeedback";
+import { useSaveDeviceConfigSection, useSectionForm } from "./state/useSectionForm";
 
-
-interface CellularConfig {
-    apn: string
-    pin: string
-    access_number: string
-    auth_method: string
-    username: string
-    password: string
-    state: string
-  }
-
-  interface InterfaceDataCellular {
-    cellular: boolean
-    interface: CellularConfig
-  }
-
-
-  const GuardedButton = withPermissionRequiredTooltip(Button);
-
+const GuardedButton = withPermissionRequiredTooltip(Button);
+const FIELDS = [
+  { name: "apn", label: "APN" },
+  { name: "pin", label: "Pin", type: "password" },
+  { name: "access_number", label: "Access Number" },
+  { name: "auth_method", label: "Auth Method" },
+  { name: "username", label: "Username" },
+  { name: "password", label: "Password", type: "password" },
+] as const;
 
 export function Cellular() {
+  const { deviceId, config } = useDeviceConfigState();
+  const { form, desiredForm, changes, changed, update } = useSectionForm("cellular");
+  const { save, isSaving, error } = useSaveDeviceConfigSection("cellular");
 
-    const [formData, setFormData] = useState({
-      apn: "n",
-      pin: "",
-      access_number: "",
-      auth_method: "",
-      username: "",
-      password: "",
-      state: ""
-    });
-    const { deviceId } = useParams();
-    const { isPending, isError, data, error } = useQuery<InterfaceDataCellular, AxiosError>({
-      queryKey: ['getDeviceCellularConfig', deviceId],
-      queryFn: () => edgeConfigApi.getDeviceCellularConfig(deviceId),
-      staleTime: Infinity,  // We don't want to refetch the form data
-    });
-
-    useEffect(() => {
-      if (!isPending && !isError && data) {
-        if (data.cellular === true) {
-          setFormData(data.interface);
-        }
-
-      }
-    }, [isPending, isError, data]);
-
-
-    if (isPending)
-      return <LoadingState />
-
-    if (isError)
-      return <ErrorState title="Could not load the cellular config" message={getErrorMessage(error)} />
-
-    const handleChange = (e: any) => {
-      const { name, value } = e.target;
-      setFormData({
-        ...formData,
-        [name]: value,
-      });
-    };
-
-    const handleSubmit = async () => {
-      try {
-        await edgeConfigApi.postDeviceCellularConfig(deviceId, formData)
-        // const data = await response.json();
-      } catch (error: unknown) {
-        toast.error(`Could not save the cellular config: ${getErrorMessage(error)}`)
-        return
-      }
-      toast.success("Cellular config saved. Activate the config to apply it.")
-    };
-
+  if (!config?.sections.cellular.desired.cellular) {
     return (
-      <div className="grid grid-cols-2 gap-2">
-        {data.cellular && (
-          <div className="space-y-2">
-            <div className="flex flex-col gap-2">
-              <div className="flex font-medium"><><WifiIcon className="w-6 mr-1" />Cellular</></div>
-              <Label>State</Label>
-              <Select
-                value={formData.state}
-                onValueChange={(value) => setFormData({ ...formData, state: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select state" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="on">on</SelectItem>
-                  <SelectItem value="off">off</SelectItem>
-                </SelectContent>
-              </Select>
-              <Label>APN</Label>
-              <Input
-                type="text"
-                name="apn"
-                value={formData.apn}
-                onChange={handleChange}
-              />
-              <Label>Pin</Label>
-              <Input
-                type="text"
-                name="pin"
-                value={formData.pin}
-                onChange={handleChange}
-              />
-              <Label>Access Number</Label>
-              <Input
-                type="text"
-                name="access_number"
-                value={formData.access_number}
-                onChange={handleChange}
-              />
-              <Label>Auth Method</Label>
-              <Input
-                type="text"
-                name="auth_method"
-                value={formData.auth_method}
-                onChange={handleChange}
-              />
-              <Label>Username</Label>
-              <Input
-                type="text"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-              />
-              <Label>Password</Label>
-              <Input
-                type="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-              />
-            </div>
-            <GuardedButton
-            permissionKey={PERMISSION_KEYS.DEVICE_NETWORK_WRITE}
-            deviceId={deviceId}
-            onClick={handleSubmit}>Apply Cellular</GuardedButton></div>
-        )}
+      <div className="flex gap-2 rounded-md border border-dashed bg-muted/40 p-3 text-sm text-muted-foreground">
+        <InformationCircleIcon className="h-5 w-5 shrink-0" />
+        <p>This device has no cellular interface.</p>
       </div>
     );
   }
+
+  const isChanged = (field: keyof CellularInterfaceConfig) =>
+    changes.some((change) => change.path === `interface.${field}` || change.path === "interface");
+  const fieldClass = (field: keyof CellularInterfaceConfig) => cn(
+    isChanged(field) && CHANGED_FIELD_CLASS,
+    form[field] !== desiredForm[field] && DIRTY_FIELD_CLASS,
+  );
+  const setField = (field: keyof CellularInterfaceConfig, value: string) =>
+    update((current) => ({ ...current, [field]: value }));
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    save(form);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <div className={cn("space-y-6 rounded-lg border bg-background p-5", changed && CHANGED_CARD_CLASS)} data-changed={changed || undefined}>
+          <div className="flex items-center gap-2">
+            <WifiIcon className="h-5 w-5 text-muted-foreground" />
+            <h3 className="text-base font-semibold leading-none tracking-tight">Cellular</h3>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cellular-state">State</Label>
+            <Select value={form.state} onValueChange={(value) => setField("state", value)}>
+              <SelectTrigger id="cellular-state" className={fieldClass("state")}>
+                <SelectValue placeholder="Select state" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="on">on</SelectItem>
+                <SelectItem value="off">off</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {FIELDS.map((field) => (
+              <div key={field.name} className="space-y-1.5">
+                <Label htmlFor={`cellular-${field.name}`}>{field.label}</Label>
+                <Input
+                  id={`cellular-${field.name}`}
+                  type={"type" in field ? field.type : "text"}
+                  name={field.name}
+                  value={form[field.name]}
+                  className={fieldClass(field.name)}
+                  title={isChanged(field.name) ? msg.changes.changedNotApplied : undefined}
+                  onChange={(event) => setField(field.name, event.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <SaveErrorAlert error={error} />
+      <div className="flex justify-end">
+        <GuardedButton permissionKey={PERMISSION_KEYS.DEVICE_NETWORK_WRITE} deviceId={deviceId} type="submit" disabled={isSaving} aria-busy={isSaving}>
+          {isSaving && <WaterLoader />}
+          {msg.actions.save}
+        </GuardedButton>
+      </div>
+    </form>
+  );
+}

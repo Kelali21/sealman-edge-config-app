@@ -15,7 +15,7 @@ export default function BrowseDialog({ open, onOpenChange, kind, ip, port }: pro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl h-[80vh] flex flex-col">
+      <DialogContent className="sm:max-w-[95vw] w-[95vw] h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>
             {registration?.label ?? "Browse"} — {ip}:{port}

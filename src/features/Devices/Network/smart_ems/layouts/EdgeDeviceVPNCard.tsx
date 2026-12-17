@@ -23,9 +23,11 @@ import { DisconnectEdgeDevice } from "../components/vpn/endpoint_connection/Disc
 
 interface Props {
   readonly edgeGatewayId: string
+  readonly title?: string
+  readonly readOnly?: boolean
 }
 
-export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
+export function EdgeDeviceVPNCard({ edgeGatewayId, title = "Smart EMS VPN (feature in beta)", readOnly = false }: Props) {
   const { isAuthenticated, isLoading } = useIsUserAuthenticated();
 
   //Try to fetch Edge gateway with VPN Container Client (type id 10) by serial number. If not found, fetch by name.
@@ -54,7 +56,7 @@ export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
 
   if (isLoading) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title}>
         <Skeleton />
       </SmartEmsVpnCardWrapper>
     );
@@ -62,7 +64,7 @@ export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
 
   if (!isAuthenticated) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title}>
         <NotConnected />
       </SmartEmsVpnCardWrapper>
     );
@@ -70,7 +72,7 @@ export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
 
   if (!vpnContainerClient || !deviceId) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title}>
         <NoContainer deviceId={edgeGatewayId} />
       </SmartEmsVpnCardWrapper>
     );
@@ -81,24 +83,26 @@ export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
   const isDeviceDisconnected = !isDeviceConnected;
 
   return (
-    <SmartEmsVpnCardWrapper>
+    <SmartEmsVpnCardWrapper title={title}>
       <>
         <div className="space-y-2">
           <div className="flex justify-between items-center">
             <Topology isComputerConnected={isComputerConnected} isDeviceConnected={isDeviceConnected} />
-            <Button size="icon" onClick={() => setShowHint(!showHint)} variant="ghost">
-              <Info className="text-blue-500" />
-            </Button>
+            {!readOnly && (
+              <Button size="icon" onClick={() => setShowHint(!showHint)} variant="ghost" aria-label="VPN connection information">
+                <Info className="text-blue-500" />
+              </Button>
+            )}
           </div>
-          {showHint && <Hint />}
+          {(readOnly || showHint) && <Hint />}
         </div>
 
         <>
           {!isComputerConnected && <OpenVPNNotConnected />}
 
-          {isComputerConnected && isDeviceDisconnected && <ConnectEdgeDevice deviceId={deviceId} />}
+          {!readOnly && isComputerConnected && isDeviceDisconnected && <ConnectEdgeDevice deviceId={deviceId} />}
 
-          {isComputerConnected && isDeviceConnected && (
+          {!readOnly && isComputerConnected && isDeviceConnected && (
             <>
               <CopyVirtualIp virtualIp={connection.device?.virtualIp} />
               <DisconnectEdgeDevice connectionId={connection.id} />
@@ -110,13 +114,13 @@ export function EdgeDeviceVPNCard({ edgeGatewayId }: Props) {
   );
 }
 
-function SmartEmsVpnCardWrapper({ children }: { readonly children: ReactNode }) {
+function SmartEmsVpnCardWrapper({ children, title }: { readonly children: ReactNode; readonly title: string }) {
   return (
     <Card className="flex flex-col h-full">
       <CardHeader>
         <CardTitle>
           <div className="flex items-center justify-between">
-            <p>Smart EMS VPN (feature in beta)</p>
+            <p className="min-w-0 break-words">{title}</p>
             <div className="flex justify-end space-x-2 items-center">
               <div className="w-16">
                 <SessionTimer />
@@ -125,7 +129,7 @@ function SmartEmsVpnCardWrapper({ children }: { readonly children: ReactNode }) 
           </div>
         </CardTitle>
       </CardHeader>
-      <CardContent className="grow space-y-4">{children}</CardContent>
+      <CardContent className="flex grow flex-col gap-4">{children}</CardContent>
     </Card>
   );
 }

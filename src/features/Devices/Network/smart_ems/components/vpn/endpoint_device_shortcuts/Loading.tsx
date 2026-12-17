@@ -6,7 +6,7 @@ export function LoadingShortcut() {
   return (
     <>
       <Tooltip content="VPN container client missing" disabled>
-        <Button disabled size="icon" variant="ghost">
+        <Button disabled size="icon" variant="ghost" aria-label="Checking VPN availability">
           <WaterLoader />
         </Button>
       </Tooltip>

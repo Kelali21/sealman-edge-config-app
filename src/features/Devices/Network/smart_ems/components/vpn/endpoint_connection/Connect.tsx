@@ -16,9 +16,9 @@ export function Connect({endpointDeviceId}: props) {
   }
 
   return (
-    <div>
+    <div className="flex grow flex-col">
       <p>To access your endpoint from your network, you must connect it to the SmartEMS VPN.</p>
-      <div className="sm:text-right">
+      <div className="mt-auto pt-4 sm:text-right">
         <ButtonWithLoading handleOnClick={handleOnClick} isLoading={ isWaiting }>
           <Link2 /> Connect to VPN
         </ButtonWithLoading>

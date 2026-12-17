@@ -77,33 +77,30 @@ export async function getVpnConnectionStatus() {
 
 
 export async function openVpnConnectionByDeviceId(id: number) {
-  const { data, status } = await client.get(`/web/api/device/${id}/open/vpnconnection`);
+  const { status } = await client.get(`/web/api/device/${id}/open/vpnconnection`);
 
   if (status != 200) {
-    console.error("openVpnConnectionByDeviceId failed", data);
-    return false;
+    throw new Error(`openVpnConnectionByDeviceId failed with status ${status}`);
   }
 
   return true;
 }
 
 export async function openVpnConnectionByEndpointId(id: number) {
-  const { data, status } = await client.get(`/web/api/deviceendpointdevice/${id}/open/vpnconnection`);
+  const { status } = await client.get(`/web/api/deviceendpointdevice/${id}/open/vpnconnection`);
 
   if (status != 200) {
-    console.error("openVpnConnectionByEndpointId failed", data);
-    return false;
+    throw new Error(`openVpnConnectionByEndpointId failed with status ${status}`);
   }
 
   return true;
 }
 
 export async function closeVpnConnectionById(id: number) {
-  const { status, data } = await client.get(`web/api/vpnconnection/${id}/close/vpnconnection`);
+  const { status } = await client.get(`web/api/vpnconnection/${id}/close/vpnconnection`);
 
   if (status != 200) {
-    console.error("closeVpnConnectionById failed", data);
-    return false;
+    throw new Error(`closeVpnConnectionById failed with status ${status}`);
   }
 
   return true;

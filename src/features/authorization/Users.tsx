@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { edgeConfigApiHooks } from "@/api/edgeConfig/edgeConfigApiHooks";
-import { EyeIcon, MagnifyingGlassIcon, UserGroupIcon } from "@heroicons/react/24/outline";
+import { EyeIcon, MagnifyingGlassIcon, ShieldCheckIcon, ShieldExclamationIcon, UserGroupIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import PageTitle from "@/components/Typography/PageTitle";
@@ -21,6 +21,7 @@ import { usePermissions } from "./permissions/use-permissions";
 import { PERMISSION_KEYS } from "./permissions/permission-keys";
 import { UserTeamsDialog } from "./UserTeamsDialog";
 import { UserDetailsDialog } from "./UserDetailsDialog";
+import { UserAdminDialog } from "./UserAdminDialog";
 
 type UserWithTeamsResponse = components["schemas"]["UserWithTeamsResponse"];
 
@@ -30,7 +31,10 @@ export default function Users() {
   const { data: users, isLoading, isError, error } = edgeConfigApiHooks.useGetUsers();
   const { hasPermission: canWrite } = usePermissions({ permissionKey: PERMISSION_KEYS.PLATFORM_AUTHORIZATION_WRITE });
   const { hasPermission: canRead } = usePermissions({ permissionKey: PERMISSION_KEYS.PLATFORM_AUTHORIZATION_READ });
+  const { data: currentUser } = edgeConfigApiHooks.useGetCurrentUser();
+  const canManageAdmins = Boolean(currentUser?.is_admin);
   const [manageTeamsTarget, setManageTeamsTarget] = useState<UserWithTeamsResponse | null>(null);
+  const [adminTarget, setAdminTarget] = useState<UserWithTeamsResponse | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<UserWithTeamsResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterNewOnly, setFilterNewOnly] = useState(false);
@@ -118,7 +122,7 @@ export default function Users() {
           return <span>{new Date(value).toLocaleString()}</span>;
         },
       }),
-      ...(canRead || canWrite ? [columnHelper.display({
+      ...(canRead || canWrite || canManageAdmins ? [columnHelper.display({
         id: "actions",
         header: "",
         meta: { align: "center" },
@@ -142,13 +146,23 @@ export default function Users() {
                   <TooltipContent>Manage Teams</TooltipContent>
                 </Tooltip>
                 )}
+                {canManageAdmins && user.id !== currentUser?.id && (user.admin_granted || !user.is_admin) && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setAdminTarget(user)} aria-label={`${user.admin_granted ? "Revoke administrator from" : "Make administrator"} ${user.preferred_username}`}>
+                      {user.admin_granted ? <ShieldExclamationIcon /> : <ShieldCheckIcon />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{user.admin_granted ? "Revoke Administrator" : "Make Administrator"}</TooltipContent>
+                </Tooltip>
+                )}
               </TooltipProvider>
             </div>
           );
         },
       })] : []),
     ],
-    [canWrite, canRead],
+    [canWrite, canRead, canManageAdmins, currentUser?.id],
   );
 
   const table = useReactTable({
@@ -214,7 +228,7 @@ export default function Users() {
                           : header.column.columnDef.meta?.align === "center"
                             ? "text-center"
                             : "text-left"
-                      } ${header.column.columnDef.meta?.align === "center" ? "w-28" : ""}`}
+                      } ${header.column.columnDef.meta?.align === "center" ? "w-40" : ""}`}
                     >
                       {header.isPlaceholder
                         ? null
@@ -276,6 +290,16 @@ export default function Users() {
         onOpenChange={(open) => {
           if (!open) {
             setDetailsTarget(null);
+          }
+        }}
+      />
+
+      <UserAdminDialog
+        user={adminTarget}
+        open={Boolean(adminTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAdminTarget(null);
           }
         }}
       />

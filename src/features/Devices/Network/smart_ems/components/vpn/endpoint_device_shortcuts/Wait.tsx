@@ -6,7 +6,7 @@ export function Wait() {
   return (
     <>
       <Tooltip content="Connect not available yet" disabled>
-        <Button disabled size="icon" variant="ghost">
+        <Button disabled size="icon" variant="ghost" aria-label="Connect not available yet">
           <Hourglass />
         </Button>
       </Tooltip>

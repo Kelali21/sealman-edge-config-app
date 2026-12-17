@@ -1,7 +1,8 @@
 import { edgeConfigApi } from "@/api/edgeConfig/edgeConfigApi";
 import { useParams } from "react-router-dom";
 import { toast } from 'react-toastify';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MAX_SAMPLES, MAX_WATCHED, WatchPanel, WatchedItem } from "./WatchPanel";
 import { WaterLoader } from "@/components/ui/water-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,6 +199,10 @@ export const OpcUaTreeBrowser: React.FC<{ moduleName: string, endpoint: string }
   const [isConnected, setIsConnected] = useState(false);
   const [isReadingNode, setIsReadingNode] = useState(false);
   const [browsingLock, setBrowsingLock] = useState(false);
+  const [watched, setWatched] = useState<WatchedItem[]>([]);
+  const watchedRef = useRef(watched);
+  watchedRef.current = watched;
+  const hasWatched = watched.length > 0;
 
   const buildConn = (): ConnectionInfo => {
     if (credentialsType === "UserName") {
@@ -233,7 +238,69 @@ export const OpcUaTreeBrowser: React.FC<{ moduleName: string, endpoint: string }
     
   };
 
+  const buildConnRef = useRef(buildConn);
+  buildConnRef.current = buildConn;
+
+  // Sequential 1 s poll of all watched nodes; the next round starts only after the previous one finished.
+  useEffect(() => {
+    if (!isConnected || !deviceId || !hasWatched) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = async () => {
+      const started = Date.now();
+      const connInfo = buildConnRef.current();
+      const ids = watchedRef.current.map((w) => w.nodeId);
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const r = await readNode(deviceId, moduleName, id, connInfo);
+            const v = r?.value?.value;
+            return typeof v === "number" && Number.isFinite(v) ? v : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (cancelled) return;
+      const t = Date.now();
+      setWatched((prev) =>
+        prev.map((w) => {
+          const idx = ids.indexOf(w.nodeId);
+          const v = idx >= 0 ? results[idx] : null;
+          return v === null ? w : { ...w, samples: [...w.samples, { t, v }].slice(-MAX_SAMPLES) };
+        })
+      );
+      timer = setTimeout(tick, Math.max(0, 1000 - (Date.now() - started)));
+    };
+    tick();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isConnected, deviceId, moduleName, hasWatched]);
+
+  const isNumeric = (r: ReadResult | null) =>
+    !!r && r.statusCode.value === 0 && typeof r.value.value === "number" && Number.isFinite(r.value.value);
+
+  const isWatched = (nodeId: string) => watched.some((w) => w.nodeId === nodeId);
+
+  const toggleWatch = () => {
+    if (!selectedNode) return;
+    if (isWatched(selectedNode.nodeId)) {
+      setWatched((prev) => prev.filter((w) => w.nodeId !== selectedNode.nodeId));
+    } else if (watched.length < MAX_WATCHED && readResult) {
+      const label = selectedNode.displayName?.text || selectedNode.browseName?.name;
+      setWatched((prev) => [
+        ...prev,
+        { nodeId: selectedNode.nodeId, label, samples: [{ t: Date.now(), v: readResult.value.value as number }] },
+      ]);
+    }
+  };
+
   const handleDisconnect = () => {
+    setWatched([]);
     setIsConnected(false);
     setRootNodes([]);
     setInitialized(false);
@@ -390,8 +457,8 @@ export const OpcUaTreeBrowser: React.FC<{ moduleName: string, endpoint: string }
         </Button>
       </div>
 
-      <div className="flex gap-6">
-        <div className="p-4 w-1/2 max-h-[600px] overflow-auto border rounded">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(320px,2fr)_3fr]">
+        <div className="p-4 min-h-[320px] max-h-[75vh] overflow-auto border rounded">
           {!initialized ? (
             <div className="text-gray-500">No connection made yet</div>
           ) : (
@@ -410,18 +477,32 @@ export const OpcUaTreeBrowser: React.FC<{ moduleName: string, endpoint: string }
           )}
         </div>
 
-        <div className="p-4 w-1/2 border rounded bg-gray-50">
+        <div className="flex min-w-0 flex-col gap-6">
+        <div className="p-4 border rounded bg-gray-50">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-lg font-semibold">Node Details</h3>
             {selectedNode && selectedNode.nodeClass === "Variable" && (
-              <Button
-                size="sm"
-                onClick={handleRefresh}
-                disabled={isReadingNode}
-              >
-                {isReadingNode && <WaterLoader />}
-                Refresh
-              </Button>
+              <div className="flex gap-2">
+                {isNumeric(readResult) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={toggleWatch}
+                    disabled={!isWatched(selectedNode.nodeId) && watched.length >= MAX_WATCHED}
+                    title={!isWatched(selectedNode.nodeId) && watched.length >= MAX_WATCHED ? `Max ${MAX_WATCHED} items` : undefined}
+                  >
+                    {isWatched(selectedNode.nodeId) ? "Remove from chart" : "Add to chart"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={isReadingNode}
+                >
+                  {isReadingNode && <WaterLoader />}
+                  Refresh
+                </Button>
+              </div>
             )}
           </div>
           {selectedNode && readResult ? (
@@ -468,6 +549,12 @@ export const OpcUaTreeBrowser: React.FC<{ moduleName: string, endpoint: string }
           ) : (
             <div className="text-gray-500">No Node selected yet</div>
           )}
+        </div>
+
+        <WatchPanel
+          items={watched}
+          onRemove={(id) => setWatched((prev) => prev.filter((w) => w.nodeId !== id))}
+        />
         </div>
       </div>
     </div>

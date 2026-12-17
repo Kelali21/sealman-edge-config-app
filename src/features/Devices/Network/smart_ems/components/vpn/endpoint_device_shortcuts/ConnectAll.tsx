@@ -18,7 +18,7 @@ export function ConnectAll({ deviceId }: {deviceId: string}) {
   return (
     <>
       <Tooltip content="Connect all disconnected endpoints to VPN">
-        <Button size="icon" variant="outline" onClick={connectAll} disabled={ isWaiting }>
+        <Button size="icon" variant="outline" aria-label="Connect all endpoints to VPN" onClick={connectAll} disabled={ isWaiting }>
           {
             !isWaiting && (
                <Link2 />

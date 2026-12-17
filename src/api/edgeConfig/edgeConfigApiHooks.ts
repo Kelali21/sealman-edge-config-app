@@ -3,7 +3,6 @@ import { useMutation, useQuery, UseQueryOptions } from "@tanstack/react-query";
 
 import { edgeConfigApi } from "./edgeConfigApi";
 import { queryClient } from "../../config/queryConfig";
-import { InterfaceData } from "./interfaces";
 import type { components } from "@/generated/edge-administration/types";
 
 type ScopeResponse = components["schemas"]["ScopeResponse"];
@@ -92,12 +91,6 @@ const useGetDeviceConnectionStatus = (deviceId: string | undefined) =>
 export interface SmartEMSDescription {
   description: string;
 }
-
-const useGetSmartEmsConfigLan = (deviceId: string) =>
-  useQuery<InterfaceData, AxiosError>({
-    queryKey: ["getSmartEmsConfigLan", deviceId],
-    queryFn: () => edgeConfigApi.getSmartEmsConfigLan(deviceId),
-  });
 
 export interface TwinConfig {
   subscriptions: Subscription[];
@@ -204,6 +197,15 @@ const useDeviceTemplates = () => {
   };
 };
 
+const useDeviceCreationReadiness = () => {
+  const readinessQuery = useQuery({
+    queryKey: ["deviceCreationReadiness"],
+    queryFn: () => edgeConfigApi.getDeviceCreationReadiness(),
+  });
+
+  return { readinessQuery };
+};
+
 const useDeviceTemplateVariables = () => {
   const variablesQuery = useQuery({
     queryKey: ["deviceTemplateVariables"],
@@ -215,6 +217,8 @@ const useDeviceTemplateVariables = () => {
       edgeConfigApi.setDeviceTemplateVariable(name, value),
     onSuccess: (variables) => {
       queryClient.setQueryData(["deviceTemplateVariables"], variables);
+      // The saved base deployment is re-rendered server-side when registry settings change.
+      queryClient.invalidateQueries({ queryKey: ["baseDeployment"] });
     },
   });
 
@@ -222,6 +226,7 @@ const useDeviceTemplateVariables = () => {
     mutationFn: (name: string) => edgeConfigApi.deleteDeviceTemplateVariable(name),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["deviceTemplateVariables"] });
+      await queryClient.invalidateQueries({ queryKey: ["baseDeployment"] });
     },
   });
 
@@ -398,6 +403,14 @@ const useRemoveUserFromTeam = () =>
 
 type UserTeamAssignmentsResponse = components["schemas"]["UserTeamAssignmentsResponse"];
 
+const useSetUserAdmin = () =>
+  useMutation<UserWithTeamsResponse, AxiosError, { userId: string; isAdmin: boolean }>({
+    mutationFn: ({ userId, isAdmin }) => edgeConfigApi.setUserAdmin(userId, isAdmin),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["authUsers"] });
+    },
+  });
+
 const useGetUserTeamAssignments = (userId: string | undefined, enabled = true) =>
   useQuery<UserTeamAssignmentsResponse, AxiosError>({
     queryKey: ["authUserTeamAssignments", userId],
@@ -412,9 +425,9 @@ export const edgeConfigApiHooks = {
   useGetModules,
   useGetTwinConfig,
   usePostTwinConfig,
-  useGetSmartEmsConfigLan,
   useDeviceTemplates,
   useDeviceTemplateVariables,
+  useDeviceCreationReadiness,
   useGetScopes,
   useGetScopeDetails,
   useDeleteScope,
@@ -437,4 +450,5 @@ export const edgeConfigApiHooks = {
   useAddUserToTeam,
   useRemoveUserFromTeam,
   useGetUserTeamAssignments,
+  useSetUserAdmin,
 }

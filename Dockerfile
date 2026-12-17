@@ -17,7 +17,7 @@ RUN npm run build
 # Prune dev dependencies to keep build stage output clean
 RUN npm prune --omit=dev
 
-FROM nginx:1.29.8-trixie
+FROM nginx:1.30.7-trixie
 
 ARG VITE_VERSION
 ENV VITE_VERSION=${VITE_VERSION}
@@ -26,6 +26,7 @@ ENV VITE_VERSION=${VITE_VERSION}
 
 ENV VITE_VPN_CONTAINER_DEVICE_TYPE=""
 ENV VITE_EDGE_GATEWAY_WITH_VPN_CONTAINER_DEVICE_TYPE=""
+ENV VITE_DEVICE_PASSWORD_ENABLED="false"
 
 COPY .env.example /app/
 COPY inject-env.sh /docker-entrypoint.d/5-inject-env.sh

@@ -6,7 +6,7 @@ export function NoVpnContainerClient() {
   return (
     <>
       <Tooltip content="VPN container client missing" disabled>
-        <Button disabled size="icon" variant="ghost">
+        <Button disabled size="icon" variant="ghost" aria-label="VPN container client missing">
           <CircleOff />
         </Button>
       </Tooltip>

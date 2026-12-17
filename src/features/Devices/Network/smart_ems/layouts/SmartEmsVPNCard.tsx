@@ -8,7 +8,6 @@ import {
   useGetUserVpnConnectionStatus,
   useGetVpnContainerClientByName,
   useGetVpnContainerClientBySerialNumber,
-  useGetVPNContainerEndpointDevicesQuery,
   useIsUserAuthenticated,
 } from "../services/smartems/hooks";
 import { NotInContainer } from "../components/vpn/endpoint_connection/NotInContainer";
@@ -31,29 +30,31 @@ import { OpenVPNNotConnected } from "../components/vpn/endpoint_connection/OpenV
 
 interface props {
   edgeGatewayId: string;
+  title?: string;
+  showSettingsIcon?: boolean;
+  readOnly?: boolean;
   endpoint: {
     ip: string;
     status: "online" | "offline" | "unknown";
   };
 }
 
-export function SmartEMSVpnCard({ edgeGatewayId, endpoint }: props) {
+export function SmartEMSVpnCard({ edgeGatewayId, endpoint, title = "Smart EMS VPN (feature in beta)", showSettingsIcon = true, readOnly = false }: props) {
   const { isAuthenticated, isLoading } = useIsUserAuthenticated();
 
   //Try to fetch Edge gateway with VPN Container Client (type id 10) by serial number. If not found, fetch by name.
-  const vpnContainerClientBySerial = useGetVpnContainerClientBySerialNumber(edgeGatewayId).vpnContainerClient;
-  const vpnContainerClientByName = useGetVpnContainerClientByName(edgeGatewayId).vpnContainerClient;
-  const vpnContainerClient = vpnContainerClientBySerial ?? vpnContainerClientByName;
+  const serialQuery = useGetVpnContainerClientBySerialNumber(edgeGatewayId);
+  const nameQuery = useGetVpnContainerClientByName(edgeGatewayId);
+  const vpnContainerClient = serialQuery.vpnContainerClient ?? nameQuery.vpnContainerClient;
 
-  const { getEndpointByIp } = useGetVPNContainerEndpointDevicesQuery(edgeGatewayId);
-  const endpointDevice = getEndpointByIp(endpoint.ip);
+  const endpointDevice = vpnContainerClient?.endpointDevices?.find((device) => device.physicalIp === endpoint.ip);
   const { user } = useGetUserVpnConnectionStatus()
-  const { connection } = useGetConnectionByEndpointDeviceId(endpointDevice?.id);
+  const { connection, isLoading: isConnectionLoading, isError: isConnectionError } = useGetConnectionByEndpointDeviceId(endpointDevice?.id);
   const [showHint, setShowHint] = useState(false);
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && (serialQuery.isLoading || nameQuery.isLoading || isConnectionLoading))) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title} showSettingsIcon={showSettingsIcon}>
         <Skeleton />
       </SmartEmsVpnCardWrapper>
     );
@@ -61,18 +62,24 @@ export function SmartEMSVpnCard({ edgeGatewayId, endpoint }: props) {
 
   if (!isAuthenticated) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title} showSettingsIcon={showSettingsIcon}>
         <NotConnected />
-        <div className="sm:text-right">
-          <SmartEmsSettingsButton />
-        </div>
+        {!readOnly && <div className="sm:text-right"><SmartEmsSettingsButton /></div>}
+      </SmartEmsVpnCardWrapper>
+    );
+  }
+
+  if ((!vpnContainerClient && (serialQuery.isError || nameQuery.isError)) || isConnectionError) {
+    return (
+      <SmartEmsVpnCardWrapper title={title} showSettingsIcon={showSettingsIcon}>
+        <p role="alert" className="text-sm text-destructive">Could not load VPN connection details.</p>
       </SmartEmsVpnCardWrapper>
     );
   }
 
   if (!vpnContainerClient) {
     return (
-      <SmartEmsVpnCardWrapper>
+      <SmartEmsVpnCardWrapper title={title} showSettingsIcon={showSettingsIcon}>
         <NoContainer deviceId={edgeGatewayId} />
       </SmartEmsVpnCardWrapper>
     );
@@ -88,16 +95,18 @@ export function SmartEMSVpnCard({ edgeGatewayId, endpoint }: props) {
   const isEndpointDisconnected = !isEndpointConnected;
 
   return (
-    <SmartEmsVpnCardWrapper>
+    <SmartEmsVpnCardWrapper title={title} showSettingsIcon={showSettingsIcon}>
       <>
         <div className="space-y-2">
           <div className="flex justify-between items-center">
             <Topology isComputerConnected={isComputerConnected} isDeviceConnected={isEndpointConnected} />
-            <Button size="icon" onClick={() => setShowHint(!showHint)} variant="ghost">
-              <Info className="text-blue-500" />
-            </Button>
+            {!readOnly && (
+              <Button size="icon" onClick={() => setShowHint(!showHint)} variant="ghost" aria-label="VPN connection information">
+                <Info className="text-blue-500" />
+              </Button>
+            )}
           </div>
-          {showHint && <Hint />}
+          {(readOnly || showHint) && <Hint />}
         </div>
 
         {!isOnline && <NotOnNetwork />}
@@ -106,18 +115,20 @@ export function SmartEMSVpnCard({ edgeGatewayId, endpoint }: props) {
 
         {isEndpointDeviceNewlyCreated && <WaitForConnection lastSeen={new Date(vpnContainerClient.seenAt)} />}
 
-        {isReady && (
+        {!isComputerConnected && (isReady || isEndpointConnected) && <OpenVPNNotConnected />}
+
+        {!readOnly && isEndpointConnected && (
           <>
-            {!isComputerConnected && <OpenVPNNotConnected />}
+            <CopyVirtualIp virtualIp={connection.endpointDevice?.virtualIp} />
+            <div className="mt-auto pt-4">
+              <Disconnect connectionId={connection.id} />
+            </div>
+          </>
+        )}
 
+        {!readOnly && isReady && !isEndpointConnected && (
+          <>
             {isComputerConnected && isEndpointDisconnected && <Connect endpointDeviceId={endpointDevice.id} />}
-
-            {isComputerConnected && isEndpointConnected && (
-              <>
-                <CopyVirtualIp virtualIp={endpointDevice?.virtualIp} />
-                <Disconnect connectionId={connection.id} />
-              </>
-            )}
           </>
         )}
       </>
@@ -125,23 +136,23 @@ export function SmartEMSVpnCard({ edgeGatewayId, endpoint }: props) {
   );
 }
 
-function SmartEmsVpnCardWrapper({ children }: { children: ReactNode }) {
+function SmartEmsVpnCardWrapper({ children, title, showSettingsIcon }: { children: ReactNode; title: string; showSettingsIcon: boolean }) {
   return (
     <Card className="flex flex-col h-full">
       <CardHeader>
         <CardTitle>
           <div className="flex items-center justify-between">
-            <p>Smart EMS VPN (feature in beta)</p>
+            <p className="min-w-0 break-words">{title}</p>
             <div className="flex justify-end space-x-2 items-center">
               <div className="w-16">
                 <SessionTimer />
               </div>
-              <SmartEmsSettingsButtonIcon />
+              {showSettingsIcon && <SmartEmsSettingsButtonIcon />}
             </div>
           </div>
         </CardTitle>
       </CardHeader>
-      <CardContent className="grow space-y-4">{children}</CardContent>
+      <CardContent className="flex grow flex-col gap-4">{children}</CardContent>
     </Card>
   );
 }

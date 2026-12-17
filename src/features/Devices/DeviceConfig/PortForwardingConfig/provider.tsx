@@ -1,54 +1,37 @@
-import { useEffect, useState } from "react";
 import { PortForwardingContext } from "./context";
-import { PortForwardingConfig, PortForwardingRule } from "./types";
-import { useGetPortForwardingConfig } from "./useGetPortForwardingConfig";
+import { PortForwardingRule } from "./types";
+import { useSaveDeviceConfigSection, useSectionForm } from "../state/useSectionForm";
 
-export default function PortForwardingConfigProvider({
-  children,
-  deviceId,
-}: {
-  children: React.ReactNode;
-  deviceId: string;
-}) {
-  const [config, setConfig] = useState<PortForwardingConfig>();
-  const { data } = useGetPortForwardingConfig(deviceId);
-  
-
-  useEffect(() => {
-  if (data) {
-  setConfig({
-    rules: data.rules ?? [],
-  });
-}
-}, [data]);
+/** Port forwarding tab: edits the desired config held by the shared device config state. */
+export default function PortForwardingConfigProvider({ children }: { children: React.ReactNode }) {
+  const { form, desiredForm, changes, update } = useSectionForm("port_forwarding");
+  const { save, isSaving, error } = useSaveDeviceConfigSection("port_forwarding");
 
   const addRule = (rule: PortForwardingRule) => {
-    setConfig(prev =>
-      prev ? { ...prev, rules: [...(prev.rules ?? []), rule] } : prev
-    );
+    update(prev => ({ ...prev, rules: [...prev.rules, rule] }));
   };
 
   const updateRule = (index: number, rule: PortForwardingRule) => {
-    setConfig(prev => {
-      if (!prev) return prev;
-      const rules = [...prev.rules];
-      rules[index] = rule;
-      return { ...prev, rules };
-    });
+    update(prev => ({ ...prev, rules: prev.rules.map((r, i) => (i === index ? rule : r)) }));
   };
 
   const deleteRule = (index: number) => {
-    setConfig(prev => {
-      if (!prev) return prev;
-      const rules = [...prev.rules];
-      rules.splice(index, 1);
-      return { ...prev, rules };
-    });
+    update(prev => ({ ...prev, rules: prev.rules.filter((_, i) => i !== index) }));
   };
 
   return (
     <PortForwardingContext.Provider
-      value={{ config, setConfig, addRule, updateRule, deleteRule }}
+      value={{
+        config: form,
+        desiredConfig: desiredForm,
+        changes,
+        addRule,
+        updateRule,
+        deleteRule,
+        save: () => save(form),
+        isSaving,
+        saveError: error,
+      }}
     >
       {children}
     </PortForwardingContext.Provider>

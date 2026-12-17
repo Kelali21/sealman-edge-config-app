@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { TrashIcon } from "@heroicons/react/24/outline";
 import { WaterLoader } from "@/components/ui/water-loader";
 import { edgeConfigApi } from "@/api/edgeConfig/edgeConfigApi";
+import { edgeConfigApiHooks } from "@/api/edgeConfig/edgeConfigApiHooks";
 import { useQueryClient } from "@tanstack/react-query";
 import useGetDeviceTypes from "@/generated/edge-administration/hooks/device_types/useGetDeviceTypes";
 import FieldValueInput, { validateFields } from "@/features/PlatformTypes/FieldValueInput";
+import { withoutFileFields } from "@/features/PlatformTypes/fileField";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/page-state";
 import { Input } from "@/components/ui/input";
@@ -11,12 +14,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-function Message({ kind, children }: { kind: "error" | "success"; children: React.ReactNode }) {
+function Message({ kind, children }: { kind: "error" | "success" | "warning"; children: React.ReactNode }) {
   return <InlineAlert variant={kind}>{children}</InlineAlert>;
 }
 
 // ─── Create Device Dialog ─────────────────────────────────────────────────────
-export default function DeviceManageDialog() {
+export default function DeviceManageDialog({ canCreate }: { canCreate: boolean }) {
   const [open, setOpen] = useState(false);
   const [deviceId, setDeviceId] = useState("");
   const [authType, setAuthType] = useState("sas");
@@ -28,11 +31,17 @@ export default function DeviceManageDialog() {
   const [success, setSuccess] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const deviceTypesQuery = useGetDeviceTypes();
+  const { readinessQuery } = edgeConfigApiHooks.useDeviceCreationReadiness();
 
   useEffect(() => {
-    if (open) deviceTypesQuery.refetch();
+    if (open) { deviceTypesQuery.refetch(); readinessQuery.refetch(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Only block when readiness could be read; a failed read must not hide the form (the API still enforces it).
+  const missingSettings = readinessQuery.isSuccess ? readinessQuery.data.missing : [];
+  const platformIncomplete = readinessQuery.isSuccess && !readinessQuery.data.ready;
+  const tpmUnavailable = readinessQuery.isSuccess && !readinessQuery.data.tpm_available;
 
   const deviceTypes = deviceTypesQuery.data ?? [];
   const selectedType = deviceTypes.find((t) => t.type_id === typeId);
@@ -61,6 +70,7 @@ export default function DeviceManageDialog() {
   };
 
   const handleCreate = async () => {
+    if (platformIncomplete) return;
     if (!deviceId.trim()) { setError("Device ID is required"); return; }
     if (!typeId) { setError("Device type is required"); return; }
     const validationError = validateFields(fieldValues, effectiveFields);
@@ -68,16 +78,17 @@ export default function DeviceManageDialog() {
     setLoading(true); setError(null);
     try {
       const meta: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(fieldValues)) {
+      for (const [key, value] of Object.entries(withoutFileFields(fieldValues, effectiveFields))) {
         if (value !== null && value !== undefined && value !== "") meta[key] = value;
       }
       await edgeConfigApi.createDevice(
         deviceId.trim(), authType, typeId,
         Object.keys(meta).length > 0 ? meta : undefined,
-        registrationId.trim() || undefined,
+        registrationId.trim() && authType === "tpm" ? registrationId.trim() : undefined,
       );
       setSuccess(`Device "${deviceId}" created successfully.`);
       queryClient.invalidateQueries({ queryKey: ["get", "/devices", "withCountryData"] });
+      queryClient.invalidateQueries({ queryKey: ["permissions", "device-management"] });
     } catch (e: unknown) {
       setError(
         (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -85,6 +96,8 @@ export default function DeviceManageDialog() {
       );
     } finally { setLoading(false); }
   };
+
+  if (!canCreate) return null;
 
   return (
     <>
@@ -98,6 +111,12 @@ export default function DeviceManageDialog() {
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
+            {platformIncomplete && (
+              <Message kind="warning">
+                Devices can only be created once the platform is fully configured. Missing device settings:{" "}
+                {missingSettings.join(", ")}. Please contact a platform admin.
+              </Message>
+            )}
             <div className="space-y-1.5">
               <Label>Device ID <span className="text-red-500">*</span></Label>
               <Input type="text" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}
@@ -111,17 +130,24 @@ export default function DeviceManageDialog() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sas">sas</SelectItem>
-                  <SelectItem value="tpm" disabled>tpm</SelectItem>
+                  <SelectItem value="tpm" disabled={tpmUnavailable}>tpm</SelectItem>
                 </SelectContent>
               </Select>
+              {tpmUnavailable && (
+                <p className="text-xs text-muted-foreground">
+                  TPM needs DPS support and a DPS ID scope under Settings &gt; Devices &gt; Azure IoT Edge. Until then, only sas is available.
+                </p>
+              )}
             </div>
-            <div className="space-y-1.5">
-              <Label>
-                Registration ID <span className="text-muted-foreground font-normal text-xs">(optional)</span>
-              </Label>
-              <Input type="text" value={registrationId} onChange={(e) => setRegistrationId(e.target.value)}
-                placeholder="Leave blank to use Device ID" />
-            </div>
+            {authType === "tpm" && (
+              <div className="space-y-1.5">
+                <Label>
+                  Registration ID <span className="text-muted-foreground font-normal text-xs">(optional)</span>
+                </Label>
+                <Input type="text" value={registrationId} onChange={(e) => setRegistrationId(e.target.value)}
+                  placeholder="Leave blank if already provisioned" />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label>Device Type <span className="text-red-500">*</span></Label>
@@ -178,7 +204,7 @@ export default function DeviceManageDialog() {
               {success ? "Close" : "Cancel"}
             </Button>
             {!success && (
-              <Button onClick={handleCreate} disabled={loading}>
+              <Button onClick={handleCreate} disabled={loading || platformIncomplete}>
                 {loading && <WaterLoader />}
                 {loading ? "Processing..." : "Create"}
               </Button>
@@ -186,6 +212,28 @@ export default function DeviceManageDialog() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+export function DeleteDeviceButton({ deviceId, canDelete, onDelete }: { deviceId: string; canDelete: boolean; onDelete: () => void }) {
+  if (!canDelete) return null;
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete();
+        }}
+        className="h-8 w-8 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+        title="Delete device"
+        aria-label={`Delete device ${deviceId}`}
+      >
+        <TrashIcon />
+      </Button>
     </>
   );
 }
@@ -203,6 +251,7 @@ export function DeleteDeviceDialog({ deviceId, onClose }: DeleteDeviceDialogProp
     try {
       await edgeConfigApi.deleteDevice(deviceId);
       setSuccess(`Device "${deviceId}" deleted successfully.`);
+      queryClient.invalidateQueries({ queryKey: ["permissions", "device-management"] });
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["get", "/devices", "withCountryData"] }), 6000);
     } catch (e: unknown) {
       setError(

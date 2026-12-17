@@ -5,6 +5,7 @@ import { ctx } from "../__mocks__/context"
 import { DeviceNatConfigRulesContext } from "../context"
 
 vi.mock("../NatRule")
+vi.mock("../SaveNatConfig", () => ({ default: () => null }))
 
 describe("Nat Rules", () => {
   it("should call addRules from the context on click on Add a new_rule_name button", async () => {
@@ -18,7 +19,7 @@ describe("Nat Rules", () => {
 
     await user.click(getByText("Add a rule"))
     expect(ctx.addNatRule).toHaveBeenCalledWith(
-      {"extIp": "10.0.0.1", "intIp": "127.0.0.1", "name": "new_rule_name"}
+      {"extIp": "10.0.0.1", "intIp": "127.0.0.1", "name": "new_rule_name", "fromInterface": "lan2", "toInterface": "lan3", "mode": "both"}
     )
     vi.restoreAllMocks()
   })

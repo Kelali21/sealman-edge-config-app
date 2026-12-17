@@ -1,100 +1,43 @@
-import useGetDeviceNatConfig from "@/generated/edge-administration/hooks/useGetDeviceNatConfig"
 import useGetSmartEmsStatus from "@/generated/edge-administration/hooks/useGetSmartEmsStatus"
-import { usePostDeviceNatConfig } from "@/generated/edge-administration/hooks/usePostDeviceNatConfig"
 import { components } from "@/generated/edge-administration/types"
-import { useEffect, useState } from "react"
 import { NatConfigRulesContextType } from "./context"
+import { useSaveDeviceConfigSection, useSectionForm } from "../state/useSectionForm"
 
+/** NAT tab: edits the desired config held by the shared device config state, saving stores it as desired only. */
 export default function useDeviceNatConfigContext(deviceId: string): NatConfigRulesContextType {
-  const { data, isLoading: isGetNatConfigLoading} = useGetDeviceNatConfig(deviceId)
-  const { data: smartEmsData, isLoading: isSmartEmsStatusLoading } = useGetSmartEmsStatus(deviceId ?? "")
-  const { postDeviceNatConfig, isPending: postIsPending } = usePostDeviceNatConfig()
-  const [natConfig, setNatConfig] = useState<components["schemas"]["NatConfig"]|undefined>()
-  const isLoading = isGetNatConfigLoading || isSmartEmsStatusLoading
+  const { data: smartEmsData, isLoading } = useGetSmartEmsStatus(deviceId ?? "")
+  const { form, desiredForm, changes, update } = useSectionForm("nat")
+  const { save, isSaving, error } = useSaveDeviceConfigSection("nat")
 
   const addNatRule = (rule: components["schemas"]["NatRule"]) => {
-    setNatConfig(p => {
-      if (!p) {
-        return
-      }
-      const pRules = p.nat_rules ?? []
-
-
-      return {
-        ...p,
-        nat_rules: [
-          ...pRules,
-          rule
-        ]
-      }
-    })
-  }
-
-  const toggleNat = () => {
-    const setNatTo = !(natConfig?.nat_enabled)
-    setNatConfig(p => ({
-      ...p,
-      nat_enabled: setNatTo,
-      nat_rules: []
-    }))
+    update(p => ({ nat_enabled: true, nat_rules: [...p.nat_rules, rule] }))
   }
 
   const updateRule = ({index, rule}: {index: number, rule: components["schemas"]["NatRule"]}) => {
-    if (!natConfig) {
-      return;
-    }
-    if (!natConfig.nat_rules){
-      return;
-    }
-    const config = Object.assign({}, natConfig)
-    config.nat_rules![index].extIp = rule.extIp
-    config.nat_rules![index].intIp = rule.intIp
-    config.nat_rules![index].name = rule.name
-
-    setNatConfig(config)
+    update(p => ({ ...p, nat_rules: p.nat_rules.map((r, i) => (i === index ? { ...r, ...rule } : r)) }))
   }
 
   const deleteRule = (index: number) => {
-    if (!natConfig) {
-      return;
-    }
-    if (!natConfig.nat_rules){
-      return;
-    }
-    const config = Object.assign({}, natConfig)
-    config.nat_rules?.splice(index, 1)
-    setNatConfig(config)
-  }
-
-  const postConfig = async () => {
-    if(!natConfig) {
-      return;
-    }
-
-    await postDeviceNatConfig({
-      body: natConfig,
-      deviceId,
+    update(p => {
+      const nat_rules = p.nat_rules.filter((_, i) => i !== index)
+      return { nat_enabled: nat_rules.length > 0, nat_rules }
     })
   }
 
-  useEffect(() => {
-    if (!data) {
-      return
-    }
+  const postConfig = () => save(form)
 
-    setNatConfig(data)
-  }, [data])
-
-  return  {
+  return {
     smartEmsData,
-    natConfig,
+    natConfig: form,
+    desiredNatConfig: desiredForm,
+    changes,
     addNatRule,
-    toggleNat,
     updateRule,
     deleteRule,
     postConfig,
+    postError: error,
     isLoading,
-    postIsPending,
+    postIsPending: isSaving,
     deviceId,
   }
 }

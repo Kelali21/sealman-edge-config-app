@@ -1,7 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Badge from "../../components/Typography/Badge";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChevronRightIcon, CpuChipIcon, MagnifyingGlassIcon, TrashIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ChevronUpDownIcon,
+  CpuChipIcon,
+} from "@heroicons/react/24/outline";
 import {
   Table,
   TableBody,
@@ -20,20 +27,24 @@ import {
   Updater,
   ColumnFiltersState,
   ColumnDef,
+  SortingState,
 } from "@tanstack/react-table";
 import { DeviceData } from "../../api/edgeConfig/edgeConfigApiHooks";
-import DevicesHeader, { DeviceOnlineFilterStatus } from "./DevicesHeader";
-import DebouncedInput from "../../components/Input/DebouncedInput";
+import { DeviceOnlineFilterStatus } from "./DevicesHeader";
+import DevicesToolbar from "./DevicesToolbar";
 import FilterDetails from "./FilterDetails";
 import useDeviceStore from "./deviceStore";
+import ColumnValueFilter from "./DeviceSearch/ColumnValueFilter";
+import DeviceMatchList from "./DeviceSearch/DeviceMatchList";
+import useDeviceSearch, { DeviceSearchState } from "./DeviceSearch/useDeviceSearch";
 import useGetDevices from "@/generated/edge-administration/hooks/useGetDevices/useGetDevices";
 import useDeviceMetadataFields from "@/features/PlatformTypes/useDeviceMetadataFields";
 import { formatMetadataValue } from "@/features/PlatformTypes/FieldValueInput";
-import useDeviceTableColumnsStore, { defaultFieldVisible } from "@/features/PlatformTypes/deviceTableColumnsStore";
+import { isFileRef } from "@/features/PlatformTypes/fileField";
 import { DeviceDataDisplay, DeviceListProps } from "./Devices.types";
 import { DeviceCards } from "./DeviceCards";
-import DeviceManageDialog, { DeleteDeviceDialog } from "./DeviceManageDialog";
-import { Button } from "@/components/ui/button";
+import DeviceManageDialog, { DeleteDeviceButton, DeleteDeviceDialog } from "./DeviceManageDialog";
+import { useDeviceManagementPermissions } from "@/features/authorization/permissions/use-device-management-permissions";
 import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -47,6 +58,12 @@ function formatDataForTable(data: DeviceData[] | undefined): DeviceDataDisplay[]
 }
 
 const columnHelper = createColumnHelper<DeviceDataDisplay>();
+
+// ids of the per-field metadata columns are "meta:<field key>"
+const METADATA_COLUMN_PREFIX = "meta:";
+
+const SORTABLE_METADATA_FIELDS = new Set(["city", "countrycode"]);
+const isSortableMetadataField = (key: string) => SORTABLE_METADATA_FIELDS.has(key.replace(/_/g, "").toLowerCase());
 
 const baseColumns: ColumnDef<DeviceDataDisplay, any>[] = [
   columnHelper.accessor("onlineStatusEdge", {
@@ -103,28 +120,39 @@ export default function DeviceList() {
     );
   };
 
+  const clearSearchFilters = useDeviceStore.use.clearSearchFilters();
+  const search = useDeviceSearch();
+
   useEffect(() => {
     setGlobalFilter("");
     setColumnFiltersStore([]);
-  }, []);
+    clearSearchFilters();
+  }, [setColumnFiltersStore, setGlobalFilter, clearSearchFilters]);
 
   const { isLoading, isError, data, error } = useGetDevices();
   const { fields: metadataFields } = useDeviceMetadataFields();
-  const columnVisibilityOverrides = useDeviceTableColumnsStore((s) => s.overrides);
 
-  const tableData = useMemo<DeviceDataDisplay[]>(
-    () => formatDataForTable(data as DeviceData[]),
-    [data],
-  );
+  // With search active, the API result set is authoritative for IDs, metadata, endpoints and
+  // services. The status filter then narrows the returned devices.
+  const tableData = useMemo<DeviceDataDisplay[]>(() => {
+    const rows = formatDataForTable(data as DeviceData[]);
+    return search.active ? rows.filter((row) => search.matchesByDevice.has(row.deviceId)) : rows;
+  }, [data, search.active, search.matchesByDevice]);
+  const permissions = useDeviceManagementPermissions(!isLoading && !isError && data !== undefined);
+  const deletableDevices = useMemo(() => new Set(permissions?.deletable_device_ids ?? []), [permissions]);
 
   // Metadata columns are just the customizable display in the table - which fields show up
-  // there is controlled by Asset Configuration → Devices Table Columns. Search itself is
-  // scoped separately, below, to every metadata key a device has (see metadataSearchIndexColumn).
+  // there is controlled by each default device type field's show_in_list setting. Search itself
+  // is scoped separately, below, to every metadata key a device has (see metadataSearchIndexColumn).
   const columns = useMemo<ColumnDef<DeviceDataDisplay, any>[]>(() => {
     const metadataColumns = metadataFields.map(([key, field]) =>
-      columnHelper.accessor((row) => formatMetadataValue(row.deviceMetadata[key]?.value, field), {
+      columnHelper.accessor((row) => formatMetadataValue(row.deviceMetadata[key]?.value, field) || undefined, {
         id: `meta:${key}`,
         header: () => field.label,
+        enableSorting: isSortableMetadataField(key),
+        sortingFn: "alphanumeric",
+        // devices without a value stay at the bottom in both directions
+        sortUndefined: "last",
       }),
     );
     // Hidden column whose value is every metadata value a device has, joined into one search
@@ -135,7 +163,7 @@ export default function DeviceList() {
         Object.values(row.deviceMetadata ?? {})
           .map((entry) => entry?.value)
           .filter((value) => value !== null && value !== undefined && value !== "")
-          .map(String)
+          .map((value) => (isFileRef(value) ? value.name : String(value)))
           .join(" "),
       { id: "metadataSearchIndex", header: () => null },
     );
@@ -144,25 +172,31 @@ export default function DeviceList() {
 
   const columnVisibility = useMemo(() => {
     const visibility: Record<string, boolean> = { iotEdgeRuntime: false, metadataSearchIndex: false };
-    for (const [key] of metadataFields) {
-      visibility[`meta:${key}`] = columnVisibilityOverrides[key] ?? defaultFieldVisible(key);
+    for (const [key, field] of metadataFields) {
+      visibility[`meta:${key}`] = field.show_in_list !== false;
     }
     return visibility;
-  }, [metadataFields, columnVisibilityOverrides]);
+  }, [metadataFields]);
+
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   const table = useReactTable({
     data: tableData,
     columns,
     state: {
+      sorting,
       columnFilters,
-      globalFilter,
+      globalFilter: search.active ? "" : globalFilter.trim(),
       columnVisibility,
     },
     defaultColumn: {
+      enableSorting: false,
       size: 200,
       minSize: 50,
       maxSize: 500,
     },
+    onSortingChange: setSorting,
+    enableMultiSort: false,
     onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
@@ -174,13 +208,8 @@ export default function DeviceList() {
     getColumnCanGlobalFilter: (column) => column.id === "deviceId" || column.id === "metadataSearchIndex",
   });
 
-   useEffect(() => {
-    table.resetColumnFilters();
-    table.resetGlobalFilter();
-0;  }, []);
-
   const calculateDeviceOnlineFilter = () => {
-    if (columnFilters.length === 1 && columnFilters[0].id === "onlineStatus") {
+    if (columnFilters.length === 1 && columnFilters[0].id === "onlineStatusEdge") {
       return columnFilters[0].value === "online"
         ? DeviceOnlineFilterStatus.Online
         : DeviceOnlineFilterStatus.Offline;
@@ -195,17 +224,13 @@ export default function DeviceList() {
   const filterByStatusFromHeader = (
     deviceOnlineFilterStatus: DeviceOnlineFilterStatus,
   ) => {
-    setGlobalFilter("");
     if (deviceOnlineFilterStatus === DeviceOnlineFilterStatus.All) {
       setColumnFilters([]);
     } else {
       setColumnFilters([
         {
-          id: "iotEdgeRuntime",
-          value:
-            deviceOnlineFilterStatus === DeviceOnlineFilterStatus.Online
-              ? "Connected"
-              : "Disconnected",
+          id: "onlineStatusEdge",
+          value: deviceOnlineFilterStatus === DeviceOnlineFilterStatus.Online ? "online" : "offline",
         },
       ]);
     }
@@ -217,55 +242,68 @@ export default function DeviceList() {
     return <ErrorState title="Could not load the devices" message={getErrorMessage(error)} />;
 
   return (
-    <div className="@container w-full p-4">
-      <div className="hidden @2xl:block">
-        <div className="overflow-hidden rounded-xl border bg-white shadow-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
-            <h1 className="text-lg font-semibold tracking-tight">Devices</h1>
-            <DevicesHeader
-              deviceOnlineFilter={deviceOnlineFilter}
-              setDeviceOnlineFilter={filterByStatusFromHeader}
+    <div className="@container w-full space-y-4 p-4">
+      <DevicesToolbar
+        title="Devices"
+        deviceOnlineFilter={deviceOnlineFilter}
+        setDeviceOnlineFilter={filterByStatusFromHeader}
+      >
+        <div className="flex items-center gap-3">
+          {data && (
+            <FilterDetails
+              totalRows={data.length}
+              filteredRows={table.getRowModel().rows.length}
+              className="items-center"
             />
-            {data && (
-              <FilterDetails
-                totalRows={data.length}
-                filteredRows={table.getRowModel().rows.length}
-                className="items-center"
-              />
-            )}
-            <div className="ml-auto flex items-center gap-3">
-              <div className="relative w-72">
-                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <DebouncedInput
-                  type="text"
-                  name="filter"
-                  value={globalFilter}
-                  onChange={(value) => table.setGlobalFilter(value as string)}
-                  placeholder="Search device ID or metadata"
-                  className="pl-9"
-                />
-              </div>
-              <DeviceManageDialog />
-            </div>
+
+          )}
+          <div className="ml-auto flex items-center gap-3">
+            <DeviceManageDialog
+              canCreate={permissions?.can_create ?? false}
+            />
           </div>
-          <DeviceTable table={table} />
+
         </div>
+      </DevicesToolbar>
+      <div className="hidden @2xl:block overflow-hidden rounded-xl border bg-white shadow-xs">
+        <DeviceTable table={table} search={search} deletableDevices={deletableDevices} />
       </div>
       <div className="block @2xl:hidden">
         <DeviceCards
           table={table}
           globalFilter={globalFilter}
           data={tableData}
+          canCreate={permissions?.can_create ?? false}
+          search={search}
         />
       </div>
     </div>
   );
 }
 
-function DeviceTable({ table }: DeviceListProps) {
+function DeviceTable({ table, search, deletableDevices }: DeviceListProps & { search: DeviceSearchState; deletableDevices: Set<string>; }) {
+  const { fields: metadataFields } = useDeviceMetadataFields();
+  const fieldLabels = useMemo(() => new Map(metadataFields.map(([key, field]) => [key, field.label])), [metadataFields]);
   const navigate = useNavigate();
   const { deviceId: activeDeviceId } = useParams();
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const resultIds = table.getRowModel().rows
+    .map((row) => row.original.deviceId)
+    .filter((id) => (search.matchesByDevice.get(id)?.length ?? 0) > 0);
+  // Order-independent, so that sorting the table is not read as a new search result.
+  const resultSignature = [...resultIds].sort().join("|");
+  useEffect(() => {
+    if (search.active && !search.isFetching) setExpandedIds(new Set(resultIds));
+    else if (!search.active) setExpandedIds(new Set());
+    // The signature changes when a new search/filter operation returns a new result set.
+  }, [search.active, search.isFetching, resultSignature]);
+  const toggleExpanded = (id: string) =>
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <>
@@ -273,19 +311,45 @@ function DeviceTable({ table }: DeviceListProps) {
         <TableHeader className="bg-slate-50">
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="hover:bg-transparent">
-              {headerGroup.headers.map((header) => (
+              {headerGroup.headers.map((header) => {
+                const sortDirection = header.column.getIsSorted();
+                return (
                 <TableHead
                   key={header.id}
+                  aria-sort={sortDirection === "asc" ? "ascending" : sortDirection === "desc" ? "descending" : undefined}
                   className="h-10 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                 >
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
+                  {header.isPlaceholder ? null : (
+                    <span className="inline-flex items-center gap-1">
+                      {header.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="inline-flex items-center gap-1 uppercase hover:text-foreground"
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {sortDirection === "asc" ? (
+                            <ArrowUpIcon className="h-3.5 w-3.5 text-blue-600" />
+                          ) : sortDirection === "desc" ? (
+                            <ArrowDownIcon className="h-3.5 w-3.5 text-blue-600" />
+                          ) : (
+                            <ChevronUpDownIcon className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
                       )}
+                      {header.column.id.startsWith(METADATA_COLUMN_PREFIX) && (
+                        <ColumnValueFilter
+                          field={header.column.id.slice(METADATA_COLUMN_PREFIX.length)}
+                          label={fieldLabels.get(header.column.id.slice(METADATA_COLUMN_PREFIX.length)) ?? header.column.id}
+                        />
+                      )}
+                    </span>
+                  )}
                 </TableHead>
-              ))}
+                );
+              })}
               <TableHead className="w-28" />
             </TableRow>
           ))}
@@ -294,41 +358,63 @@ function DeviceTable({ table }: DeviceListProps) {
           {table.getRowModel().rows.length === 0 && (
             <TableRow className="hover:bg-transparent">
               <TableCell colSpan={table.getVisibleLeafColumns().length + 1} className="py-12 text-center text-muted-foreground">
-                No devices match the current filter.
+                {search.error
+                  ? `Search failed: ${getErrorMessage(search.error)}`
+                  : search.isFetching
+                    ? "Searching..."
+                    : "No devices match the current filter."}
               </TableCell>
             </TableRow>
           )}
-          {table.getRowModel().rows.map((row) => (
-            <TableRow
-              key={row.id}
-              onClick={() => navigate(`/devices/${row.original.deviceId}`)}
-              className={`group cursor-pointer ${activeDeviceId === row.original.deviceId ? "bg-blue-50" : "hover:bg-slate-50"}`}
-            >
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id} className="py-3">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-              <TableCell className="py-3 text-right">
-                <div className="flex items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTargetId(row.original.deviceId);
-                    }}
-                    className="h-8 w-8 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                    title="Delete device"
-                    aria-label={`Delete device ${row.original.deviceId}`}
-                  >
-                    <TrashIcon />
-                  </Button>
-                  <ChevronRightIcon className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
+          {table.getRowModel().rows.map((row) => {
+            const id = row.original.deviceId;
+            const matches = search.matchesByDevice.get(id) ?? [];
+            const expandable = search.expandable && matches.length > 0;
+            const expanded = expandable && expandedIds.has(id);
+            return (
+              <Fragment key={row.id}>
+                <TableRow
+                  onClick={() => (expandable ? toggleExpanded(id) : navigate(`/devices/${id}`))}
+                  aria-expanded={expandable ? expanded : undefined}
+                  className={`group cursor-pointer ${activeDeviceId === id ? "bg-blue-50" : "hover:bg-slate-50"} ${search.isStale ? "opacity-60" : ""}`}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className="py-3">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                  <TableCell className="py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                       <DeleteDeviceButton
+                    deviceId={row.original.deviceId}
+                    canDelete={deletableDevices.has(row.original.deviceId)}
+                    onDelete={() => setDeleteTargetId(row.original.deviceId)}
+                  />
+                      {expandable ? (
+                        <>
+                          <span className="whitespace-nowrap text-xs text-muted-foreground">
+                            {matches.length} {matches.length === 1 ? "match" : "matches"}
+                          </span>
+                          <ChevronDownIcon
+                            className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`}
+                          />
+                        </>
+                      ) : (
+                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+                {expanded && (
+                  <TableRow className="bg-slate-50 hover:bg-slate-50">
+                    <TableCell colSpan={table.getVisibleLeafColumns().length + 1} className="p-0">
+                      <DeviceMatchList deviceId={id} matches={matches} terms={search.terms} />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            );
+          })}
         </TableBody>
       </Table>
 

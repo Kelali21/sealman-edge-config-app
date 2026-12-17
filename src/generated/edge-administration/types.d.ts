@@ -217,6 +217,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/users/{user_id}/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put User Admin */
+        put: operations["put_user_admin_auth_users__user_id__admin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/users/{user_id}/teams": {
         parameters: {
             query?: never;
@@ -607,6 +624,63 @@ export interface paths {
         patch: operations["update_service_services__service_id__patch"];
         trace?: never;
     };
+    "/endpoints/{endpoint_id}/files/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an endpoint file */
+        get: operations["download_endpoint_file_endpoints__endpoint_id__files__field__get"];
+        /** Upload an endpoint file */
+        put: operations["upload_endpoint_file_endpoints__endpoint_id__files__field__put"];
+        post?: never;
+        /** Remove an endpoint file */
+        delete: operations["remove_endpoint_file_endpoints__endpoint_id__files__field__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{service_id}/files/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a service file */
+        get: operations["download_service_file_services__service_id__files__field__get"];
+        /** Upload a service file */
+        put: operations["upload_service_file_services__service_id__files__field__put"];
+        post?: never;
+        /** Remove a service file */
+        delete: operations["remove_service_file_services__service_id__files__field__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{device_id}/files/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a device file */
+        get: operations["download_device_file_devices__device_id__files__field__get"];
+        /** Upload a device file */
+        put: operations["upload_device_file_devices__device_id__files__field__put"];
+        post?: never;
+        /** Remove a device file */
+        delete: operations["remove_device_file_devices__device_id__files__field__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/device-types": {
         parameters: {
             query?: never;
@@ -898,6 +972,57 @@ export interface paths {
         put?: never;
         /** Post Smart Ems Config Nat */
         post: operations["post_smart_ems_config_nat__device__smartems_config_nat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{device}/password/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Device Password Info */
+        get: operations["get_device_password_info__device__password_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{device}/password/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Device Password Request */
+        post: operations["post_device_password_request__device__password_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{device}/password/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Device Password Renew */
+        post: operations["post_device_password_renew__device__password_renew_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1353,6 +1478,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/with-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Devices With Data Route */
+        get: operations["get_devices_with_data_route_devices_with_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Devices Route */
+        post: operations["search_devices_route_devices_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/search/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Search Suggestions Route */
+        get: operations["get_search_suggestions_route_devices_search_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/search/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Search Keys Route */
+        get: operations["get_search_keys_route_devices_search_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/search/column-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Column Values Route */
+        get: operations["get_column_values_route_devices_search_column_values_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -1389,6 +1599,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List registered extensions */
+        get: operations["list_extensions_extensions_get"];
+        put?: never;
+        /**
+         * Register a new extension
+         * @description Persists an extension's manifest with enabled=false. A freshly-registered extension is disabled by default; no routes are mounted until it is enabled.
+         */
+        post: operations["register_extension_extensions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the extension registration manifest's JSON Schema
+         * @description Returns ExtensionRegistration.model_json_schema() verbatim, so extension authors/tooling can validate a manifest before calling POST /extensions. Stays behind extension.read, same as the other GET routes. It is not a public document: this API already requires a JWT, and the schema is an admin artifact, not something anonymous clients need.
+         */
+        get: operations["get_registration_schema_extensions_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/core-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the core permissions a manifest may declare
+         * @description The core permissions that `core_permissions` of a manifest may contain in this installation: the permission catalog, limited by EXTENSIONS_GRANTABLE_PERMISSIONS.
+         */
+        get: operations["list_grantable_core_permissions_extensions_core_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * UI sections of enabled extensions
+         * @description Open to any authenticated user (no ABAC action). Lists the `ui` section of every enabled extension; a contribution with `requiredAction` is returned only to users who hold that action in any team role (scope ignored). Cached privately for 60s; honours `If-None-Match`.
+         */
+        get: operations["list_extension_uis_extensions_ui_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one registered extension */
+        get: operations["get_extension_extensions__name__get"];
+        /**
+         * Replace an extension's manifest
+         * @description Replaces the entire manifest in one database transaction; never changes `enabled`. If the extension is currently enabled, its routes are rebuilt and swapped in after that commit; if they cannot be built, the extension is disabled. Refuses (409) to drop an action still
+         */
+        put: operations["replace_extension_extensions__name__put"];
+        post?: never;
+        /**
+         * Deregister an extension
+         * @description Strips this extension's actions from every role that holds them, deletes the extension and leftover Action rows in one transaction, then unmounts live routes.
+         */
+        delete: operations["delete_extension_extensions__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable an extension
+         * @description Re-fetches every body_ref schema (the retry for unreachable_ref), then mounts every persisted route onto the correct app by visibility. Disable and enable again to retry a failed upstream OpenAPI fetch without a restart.
+         */
+        post: operations["enable_extension_extensions__name__enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable an extension
+         * @description Unmounts every live route for this extension. RBAC grants and issued keys are untouched.
+         */
+        post: operations["disable_extension_extensions__name__disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/health-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an extension's upstream health now
+         * @description Runs a fresh health check of every one of this extension's upstreams and persists the result. A plain GET never triggers a check on its own, it only ever returns whatever was last persisted here. Gated by extension.read, not extension.register: this refreshes a status the settings page shows, it does not change the manifest.
+         */
+        post: operations["check_extension_health_extensions__name__health_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/internal-key/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate an extension's internal key
+         * @description Issues a fresh X-Internal-Key and invalidates the previous one immediately. The raw key is only ever returned here. Never re-readable via GET.
+         */
+        post: operations["rotate_internal_key_extensions__name__internal_key_rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/device-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List device keys (metadata only) */
+        get: operations["list_device_keys_extensions__name__device_keys_get"];
+        put?: never;
+        /**
+         * Issue a device key
+         * @description Issues (or replaces) the X-Device-Key one device uses for this extension's `device` routes. The device must exist. The raw key is only ever returned here.
+         */
+        post: operations["issue_device_key_extensions__name__device_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/device-keys/by-id/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a device key by UUID */
+        delete: operations["revoke_device_key_by_id_extensions__name__device_keys_by_id__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{name}/device-keys/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a device key */
+        delete: operations["revoke_device_key_extensions__name__device_keys__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1401,6 +1852,16 @@ export interface components {
             description?: string | null;
             /** Is Global */
             is_global?: boolean | null;
+        };
+        /** ActionSpec */
+        ActionSpec: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
         };
         /** ActiveDeploymentResponse */
         ActiveDeploymentResponse: {
@@ -1730,6 +2191,16 @@ export interface components {
              */
             sems: "Connected" | "Disconnected" | "Unknown";
         };
+        /**
+         * DeviceColumnFilter
+         * @description The metadata field equals ANY of the values.
+         */
+        DeviceColumnFilter: {
+            /** Field */
+            field: string;
+            /** Values */
+            values: string[];
+        };
         /** DeviceDetailConnectionStatus */
         DeviceDetailConnectionStatus: {
             /**
@@ -1837,6 +2308,100 @@ export interface components {
             /** Ports */
             ports: number[];
         };
+        /** DeviceSearchFilter */
+        DeviceSearchFilter: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "device_id" | "field" | "metadata" | "endpoint" | "service";
+            /** Field */
+            field?: string | null;
+            /** Value */
+            value: string;
+        };
+        /** DeviceSearchKey */
+        DeviceSearchKey: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** DeviceSearchKeysResponse */
+        DeviceSearchKeysResponse: {
+            /** Keys */
+            keys: components["schemas"]["DeviceSearchKey"][];
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+        };
+        /**
+         * DeviceSearchMatch
+         * @description What matched on a device. `endpoint_*` and `service_id` are set for endpoint and service
+         *     matches (a service match also names the endpoint it belongs to).
+         */
+        DeviceSearchMatch: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "device_id" | "metadata" | "endpoint" | "service";
+            /** Fields */
+            fields: components["schemas"]["DeviceSearchMatchField"][];
+            /** Endpoint Id */
+            endpoint_id?: string | null;
+            /** Endpoint Name */
+            endpoint_name?: string | null;
+            /** Type Label */
+            type_label?: string | null;
+            /** Service Id */
+            service_id?: string | null;
+        };
+        /** DeviceSearchMatchField */
+        DeviceSearchMatchField: {
+            /** Key */
+            key?: string | null;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * DeviceSearchRequest
+         * @description A device matches when it satisfies ALL filters AND ALL column filters.
+         */
+        DeviceSearchRequest: {
+            /** Filters */
+            filters?: components["schemas"]["DeviceSearchFilter"][];
+            /** Column Filters */
+            column_filters?: components["schemas"]["DeviceColumnFilter"][];
+        };
+        /** DeviceSearchResponse */
+        DeviceSearchResponse: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DeviceSearchResult"][];
+        };
+        /** DeviceSearchResult */
+        DeviceSearchResult: {
+            /** Device Id */
+            device_id: string;
+            /** Matches */
+            matches: components["schemas"]["DeviceSearchMatch"][];
+        };
+        /** DeviceSearchValuesResponse */
+        DeviceSearchValuesResponse: {
+            /** Values */
+            values: string[];
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+        };
         /** DeviceSecretInformation */
         DeviceSecretInformation: {
             /** Devicetypehasauthsecret */
@@ -1859,6 +2424,7 @@ export interface components {
             secretCreatedAt?: string | null;
             /** Secretupdatedat */
             secretUpdatedAt?: string | null;
+            renewalTask?: components["schemas"]["PasswordRenewalTaskInformation"] | null;
         };
         /** DeviceSecretValue */
         DeviceSecretValue: {
@@ -1866,6 +2432,45 @@ export interface components {
             id: number;
             /** Secretvalue */
             secretValue: string;
+            renewalTask?: components["schemas"]["PasswordRenewalTaskInformation"] | null;
+        };
+        /** PasswordRenewalTaskInformation */
+        PasswordRenewalTaskInformation: {
+            /** Taskid */
+            taskId: string;
+            /**
+             * Scheduledtime
+             * Format: date-time
+             */
+            scheduledTime: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "Pending" | "Canceled" | "Completed" | "Error";
+            /** Errorcount */
+            errorCount: number;
+            /** Latesterror */
+            latestError?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** PasswordRenewalAccepted */
+        PasswordRenewalAccepted: {
+            /**
+             * Requestaccepted
+             * @default true
+             * @constant
+             */
+            requestAccepted: true;
         };
         /** DeviceTypeCreate */
         DeviceTypeCreate: {
@@ -2099,6 +2704,113 @@ export interface components {
                 [key: string]: unknown | null;
             };
         };
+        /** ExtensionDetail */
+        ExtensionDetail: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Upstreams */
+            upstreams: {
+                [key: string]: components["schemas"]["HttpUpstreamDetail"] | components["schemas"]["IotedgeUpstreamDetail"] | components["schemas"]["UiUpstreamDetail"];
+            };
+            /** Actions */
+            actions?: components["schemas"]["ActionSpec"][];
+            /** Routes */
+            routes: components["schemas"]["RouteDetail"][];
+            ui?: components["schemas"]["ExtensionUi"] | null;
+            /** Core Permissions */
+            core_permissions?: string[];
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Internal Key Created At */
+            readonly internal_key_created_at?: string | null;
+            /** Internal Key Rotated At */
+            readonly internal_key_rotated_at?: string | null;
+        };
+        /** GrantableCorePermission */
+        GrantableCorePermission: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
+        /** ExtensionHealthCheckResult */
+        ExtensionHealthCheckResult: {
+            /** Name */
+            name: string;
+            /** Upstreams */
+            upstreams: {
+                [key: string]: components["schemas"]["UpstreamHealthStatus"];
+            };
+        };
+        /** ExtensionRegistration */
+        ExtensionRegistration: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Upstreams */
+            upstreams: {
+                [key: string]: components["schemas"]["HttpUpstreamSpec"] | components["schemas"]["IotedgeUpstreamSpec"] | components["schemas"]["UiUpstreamSpec"];
+            };
+            /** Actions */
+            actions?: components["schemas"]["ActionSpec"][];
+            /** Routes */
+            routes: components["schemas"]["RouteSpec"][];
+            ui?: components["schemas"]["ExtensionUi"] | null;
+            /** Core Permissions */
+            core_permissions?: string[];
+        };
+        /**
+         * ExtensionUi
+         * @description The panels an extension contributes. Where its bundle comes from (entry, remote name, who may
+         *     download it) is declared by the extension's `ui` upstream.
+         */
+        ExtensionUi: {
+            /**
+             * Contractversion
+             * @constant
+             */
+            contractVersion: 1;
+            /** Contributions */
+            contributions: components["schemas"]["UiContribution"][];
+        };
+        /** ExtensionUiEntry */
+        ExtensionUiEntry: {
+            /** Name */
+            name: string;
+            /**
+             * Contractversion
+             * @constant
+             */
+            contractVersion: 1;
+            /** Entry */
+            entry: string;
+            /** Remotename */
+            remoteName: string;
+            /** Contributions */
+            contributions: components["schemas"]["UiContribution"][];
+        };
         /** FWShow */
         FWShow: {
             firewall: components["schemas"]["Firewall"];
@@ -2110,7 +2822,7 @@ export interface components {
              * @description Data type of the field value
              * @enum {string}
              */
-            type: "string" | "boolean" | "integer" | "number";
+            type: "string" | "boolean" | "integer" | "number" | "list" | "file";
             /**
              * Label
              * @description Human-readable label for UI display
@@ -2155,6 +2867,17 @@ export interface components {
              * @default true
              */
             show_in_list: boolean;
+            /** Sub-field definitions of each row for type=list; absent for scalar fields. */
+            item_fields?: {
+                [key: string]: components["schemas"]["FieldDefinition"];
+            } | null;
+            /** Server-provided display order of list item fields. */
+            item_order?: string[] | null;
+            /**
+             * Secret
+             * @description type=file only: if true, the file is a secret (a private key) that is never shown or downloaded
+             */
+            secret?: boolean | null;
         };
         /** FieldDefinitionUpdate */
         FieldDefinitionUpdate: {
@@ -2162,7 +2885,7 @@ export interface components {
              * Type
              * @description Data type of the field value
              */
-            type?: ("string" | "boolean" | "integer" | "number") | null;
+            type?: ("string" | "boolean" | "integer" | "number" | "list" | "file") | null;
             /**
              * Label
              * @description Human-readable label for UI display
@@ -2202,6 +2925,17 @@ export interface components {
              * @description If true, this field's value shows as extra info in the endpoints list
              */
             show_in_list?: boolean | null;
+            /** Sub-field changes of a list field; null removes that sub-field. */
+            item_fields?: {
+                [key: string]: components["schemas"]["FieldDefinition"] | null;
+            } | null;
+            /**
+             * Secret
+             * @description type=file only: if true, the file is a secret (a private key) that is never shown or downloaded
+             */
+            secret?: boolean | null;
+            /** Response-only; omit on writes (only null is accepted). */
+            item_order?: null;
         };
         /**
          * FieldValidation
@@ -2317,6 +3051,60 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HttpUpstreamDetail */
+        HttpUpstreamDetail: {
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Last Status
+             * @default unknown
+             * @enum {string}
+             */
+            last_status: "unknown" | "healthy" | "unhealthy";
+            /** Last Detail */
+            last_detail?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "http";
+            /** Base Url */
+            base_url: string;
+            /**
+             * Health Path
+             * @default /health
+             */
+            health_path: string;
+            /**
+             * Version Field
+             * @default version
+             */
+            version_field: string;
+            /** Expected Version */
+            expected_version?: string | null;
+        };
+        /** HttpUpstreamSpec */
+        HttpUpstreamSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "http";
+            /** Base Url */
+            base_url: string;
+            /**
+             * Health Path
+             * @default /health
+             */
+            health_path: string;
+            /**
+             * Version Field
+             * @default version
+             */
+            version_field: string;
+            /** Expected Version */
+            expected_version?: string | null;
+        };
         /** Inet */
         Inet: {
             filter: components["schemas"]["FilterSection"];
@@ -2326,6 +3114,56 @@ export interface components {
             lan1: components["schemas"]["LanInterface"];
             lan2: components["schemas"]["LanInterface"];
             lan3: components["schemas"]["LanInterface"];
+        };
+        /** InternalKeyRotateResponse */
+        InternalKeyRotateResponse: {
+            /** Internal Key */
+            internal_key: string;
+        };
+        /** IotEdgeCallSpec */
+        IotEdgeCallSpec: {
+            /**
+             * Operation
+             * @default direct_method
+             * @enum {string}
+             */
+            operation: "direct_method" | "twin_read" | "twin_write";
+            /** Method Name */
+            method_name?: string | null;
+        };
+        /** IotedgeUpstreamDetail */
+        IotedgeUpstreamDetail: {
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Last Status
+             * @default unknown
+             * @enum {string}
+             */
+            last_status: "unknown" | "healthy" | "unhealthy";
+            /** Last Detail */
+            last_detail?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "iotedge";
+            /** Module Name */
+            module_name: string;
+            /** Health Device Query */
+            health_device_query?: string | null;
+        };
+        /** IotedgeUpstreamSpec */
+        IotedgeUpstreamSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "iotedge";
+            /** Module Name */
+            module_name: string;
+            /** Health Device Query */
+            health_device_query?: string | null;
         };
         /** Ip */
         Ip: {
@@ -2668,6 +3506,24 @@ export interface components {
              * Format: ipv4
              */
             intIp: string;
+            /**
+             * Frominterface
+             * @default lan2
+             * @enum {string}
+             */
+            fromInterface: "lan1" | "lan2" | "lan3";
+            /**
+             * Tointerface
+             * @default lan3
+             * @enum {string}
+             */
+            toInterface: "lan1" | "lan2" | "lan3";
+            /**
+             * Mode
+             * @default both
+             * @enum {string}
+             */
+            mode: "both" | "dnat" | "snat";
         };
         /** NatSection */
         NatSection: {
@@ -2826,8 +3682,14 @@ export interface components {
              */
             interface: "lan1" | "lan2" | "lan3";
             /**
+             * Protocol
+             * @default tcp
+             * @enum {string}
+             */
+            protocol: "tcp" | "udp" | "both";
+            /**
              * Srcport
-             * @description Source TCP port
+             * @description Source port
              */
             srcPort: number;
             /**
@@ -2837,7 +3699,7 @@ export interface components {
             destAddr: string;
             /**
              * Destport
-             * @description Destination TCP port
+             * @description Destination port
              */
             destPort: number;
         };
@@ -2850,6 +3712,24 @@ export interface components {
             status: "online" | "offline" | "unknown";
             /** Laststatuschange */
             lastStatusChange?: string | null;
+        };
+        /** QueryParamSpec */
+        QueryParamSpec: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @default string
+             * @enum {string}
+             */
+            type: "string" | "integer" | "number" | "boolean";
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Description */
+            description?: string | null;
         };
         /** ResolvedField */
         ResolvedField: {
@@ -2928,6 +3808,150 @@ export interface components {
             description?: string | null;
             /** Actions */
             actions: string[];
+        };
+        /** RouteDetail */
+        RouteDetail: {
+            /** Upstream */
+            upstream: string;
+            /** Path */
+            path: string;
+            /**
+             * Method
+             * @default GET
+             * @enum {string}
+             */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            /** Summary */
+            summary?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /**
+             * Deprecated
+             * @default false
+             */
+            deprecated: boolean;
+            /**
+             * Status Code
+             * @default 200
+             */
+            status_code: number;
+            /** Query Params */
+            query_params?: components["schemas"]["QueryParamSpec"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Example */
+            example?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Body Ref
+             * @default false
+             */
+            body_ref: boolean;
+            /**
+             * Visibility
+             * @default public
+             * @enum {string}
+             */
+            visibility: "public" | "internal" | "device";
+            /** Required Action */
+            required_action?: string | null;
+            /**
+             * Scoped
+             * @default false
+             */
+            scoped: boolean;
+            /**
+             * Scope Param
+             * @default device_id
+             */
+            scope_param: string;
+            /**
+             * Scope In
+             * @default query
+             * @enum {string}
+             */
+            scope_in: "path" | "query";
+            /** Upstream Path */
+            upstream_path?: string | null;
+            iotedge?: components["schemas"]["IotEdgeCallSpec"] | null;
+            /** Validation Mode */
+            validation_mode?: ("declared" | "upstream_declared" | "unreachable_ref" | "none") | null;
+        };
+        /** RouteSpec */
+        RouteSpec: {
+            /** Upstream */
+            upstream: string;
+            /** Path */
+            path: string;
+            /**
+             * Method
+             * @default GET
+             * @enum {string}
+             */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            /** Summary */
+            summary?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /**
+             * Deprecated
+             * @default false
+             */
+            deprecated: boolean;
+            /**
+             * Status Code
+             * @default 200
+             */
+            status_code: number;
+            /** Query Params */
+            query_params?: components["schemas"]["QueryParamSpec"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Example */
+            example?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Body Ref
+             * @default false
+             */
+            body_ref: boolean;
+            /**
+             * Visibility
+             * @default public
+             * @enum {string}
+             */
+            visibility: "public" | "internal" | "device";
+            /** Required Action */
+            required_action?: string | null;
+            /**
+             * Scoped
+             * @default false
+             */
+            scoped: boolean;
+            /**
+             * Scope Param
+             * @default device_id
+             */
+            scope_param: string;
+            /**
+             * Scope In
+             * @default query
+             * @enum {string}
+             */
+            scope_in: "path" | "query";
+            /** Upstream Path */
+            upstream_path?: string | null;
+            iotedge?: components["schemas"]["IotEdgeCallSpec"] | null;
         };
         /** SEMSCheck */
         SEMSCheck: {
@@ -3099,6 +4123,7 @@ export interface components {
         };
         /** SemsUpdateLan */
         SemsUpdateLan: {
+            lan1?: components["schemas"]["LanInterface"] | null;
             lan2?: components["schemas"]["LanInterface"] | null;
             lan3?: components["schemas"]["LanInterface"] | null;
         };
@@ -3510,6 +4535,99 @@ export interface components {
             /** Y */
             y: number;
         };
+        /** UiContribution */
+        UiContribution: {
+            /** Target */
+            target: string;
+            /** Placement */
+            placement: string;
+            /** Module */
+            module: string;
+            /** Label */
+            label: string;
+            /** When */
+            when?: {
+                [key: string]: string[];
+            } | null;
+            /** Path */
+            path?: string | null;
+            /** Requiredaction */
+            requiredAction?: string | null;
+        };
+        /**
+         * UiUpstreamSpec
+         * @description An HTTP server that serves an extension's UI bundle (Module Federation remote) to the
+         *     Sealman API, which delivers it to signed-in browsers under /ext-ui/<extension name>/.
+         *     It is never a target of manifest routes. At most one per extension.
+         */
+        UiUpstreamSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ui";
+            /** Base Url */
+            base_url: string;
+            /** Entry */
+            entry: string;
+            /** Remote Name */
+            remote_name: string;
+            /** Required Action */
+            required_action?: string | null;
+            /** Health Path */
+            health_path?: string | null;
+        };
+        /** UiUpstreamDetail */
+        UiUpstreamDetail: {
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Last Status
+             * @default unknown
+             * @enum {string}
+             */
+            last_status: "unknown" | "healthy" | "unhealthy";
+            /** Last Detail */
+            last_detail?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ui";
+            /** Base Url */
+            base_url: string;
+            /** Entry */
+            entry: string;
+            /** Remote Name */
+            remote_name: string;
+            /** Required Action */
+            required_action?: string | null;
+            /** Health Path */
+            health_path?: string | null;
+        };
+        /**
+         * UpstreamHealthStatus
+         * @description Server-computed by POST /extensions/{name}/health-check and persisted, so every
+         *     caller reads the same last-known value. There is no expiry; `last_checked_at`'s age
+         *     is the staleness signal. Response-only: never part of a registration manifest.
+         */
+        UpstreamHealthStatus: {
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Last Status
+             * @default unknown
+             * @enum {string}
+             */
+            last_status: "unknown" | "healthy" | "unhealthy";
+            /** Last Detail */
+            last_detail?: string | null;
+        };
+        /** UserAdminUpdateRequest */
+        UserAdminUpdateRequest: {
+            /** Is Admin */
+            is_admin: boolean;
+        };
         /** UserListResponse */
         UserListResponse: components["schemas"]["UserWithTeamsResponse"][];
         /** UserNameCredentialsSchema */
@@ -3574,6 +4692,11 @@ export interface components {
             is_admin: boolean;
             /** Is New */
             is_new: boolean;
+            /**
+             * Admin Granted
+             * @default false
+             */
+            admin_granted: boolean;
             /** Last Active */
             last_active?: string | null;
             /**
@@ -3619,6 +4742,80 @@ export interface components {
                 [key: string]: components["schemas"]["VlanConfig"];
             };
         };
+        /** DeviceKeyInfo */
+        DeviceKeyInfo: {
+            /** Id (UUID) */
+            id: string;
+            /** Device Id */
+            device_id: string;
+            /** Module Id */
+            module_id?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+        };
+        /** DeviceKeyRequest */
+        DeviceKeyRequest: {
+            /** Device Id */
+            device_id: string;
+            /** Module Id */
+            module_id?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** DeviceKeyIssueResponse */
+        DeviceKeyIssueResponse: {
+            /** Id (UUID) */
+            id: string;
+            /** Device Id */
+            device_id: string;
+            /** Device Key */
+            device_key: string;
+        };
+        /** ExtensionRegistered */
+        ExtensionRegistered: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Upstreams */
+            upstreams: {
+                [key: string]: components["schemas"]["HttpUpstreamDetail"] | components["schemas"]["IotedgeUpstreamDetail"] | components["schemas"]["UiUpstreamDetail"];
+            };
+            /** Actions */
+            actions?: components["schemas"]["ActionSpec"][];
+            /** Routes */
+            routes: components["schemas"]["RouteDetail"][];
+            ui?: components["schemas"]["ExtensionUi"] | null;
+            /** Core Permissions */
+            core_permissions?: string[];
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Internal Key Created At */
+            readonly internal_key_created_at?: string | null;
+            /** Internal Key Rotated At */
+            readonly internal_key_rotated_at?: string | null;
+            /** Internal Key */
+            internal_key: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3628,6 +4825,99 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_device_password_info__device__password_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSecretInformation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_device_password_request__device__password_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSecretValue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_device_password_renew__device__password_renew_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordRenewalAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_roles_auth_roles_get: {
         parameters: {
             query?: never;
@@ -4027,6 +5317,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_user_admin_auth_users__user_id__admin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAdminUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserWithTeamsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5415,6 +6740,309 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ServiceResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_endpoint_file_endpoints__endpoint_id__files__field__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_endpoint_file_endpoints__endpoint_id__files__field__put: {
+        parameters: {
+            query: {
+                /** @description File name */
+                name: string;
+            };
+            header?: never;
+            path: {
+                endpoint_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_endpoint_file_endpoints__endpoint_id__files__field__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_service_file_services__service_id__files__field__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_service_file_services__service_id__files__field__put: {
+        parameters: {
+            query: {
+                /** @description File name */
+                name: string;
+            };
+            header?: never;
+            path: {
+                service_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_service_file_services__service_id__files__field__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_device_file_devices__device_id__files__field__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_device_file_devices__device_id__files__field__put: {
+        parameters: {
+            query: {
+                /** @description File name */
+                name: string;
+            };
+            header?: never;
+            path: {
+                device_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_device_file_devices__device_id__files__field__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7237,6 +8865,157 @@ export interface operations {
             };
         };
     };
+    get_devices_with_data_route_devices_with_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    search_devices_route_devices_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_suggestions_route_devices_search_suggestions_get: {
+        parameters: {
+            query: {
+                type: "device_id" | "field" | "metadata" | "endpoint" | "service";
+                /** @description At least 3 characters */
+                q: string;
+                field?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSearchValuesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_keys_route_devices_search_keys_get: {
+        parameters: {
+            query: {
+                type: "endpoint" | "service";
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSearchKeysResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_column_values_route_devices_search_column_values_get: {
+        parameters: {
+            query: {
+                field: string;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSearchValuesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_device_route_devices__device_id__get: {
         parameters: {
             query?: never;
@@ -7346,6 +9125,468 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_extensions_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionDetail"][];
+                };
+            };
+        };
+    };
+    register_extension_extensions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRegistered"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_registration_schema_extensions_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_grantable_core_permissions_extensions_core_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantableCorePermission"][];
+                };
+            };
+        };
+    };
+    list_extension_uis_extensions_ui_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionUiEntry"][];
+                };
+            };
+        };
+    };
+    get_extension_extensions__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_extension_extensions__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_extension_extensions__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_extension_extensions__name__enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_extension_extensions__name__disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_extension_health_extensions__name__health_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionHealthCheckResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_internal_key_extensions__name__internal_key_rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalKeyRotateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_device_key_extensions__name__device_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceKeyIssueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_device_keys_extensions__name__device_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceKeyInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_device_key_by_id_extensions__name__device_keys_by_id__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No active matching key */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail?: string;
+                    };
+                };
+            };
+        };
+    };
+    revoke_device_key_extensions__name__device_keys__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,5 +1,6 @@
 import { edgeConfigApi } from "@/api/edgeConfig/edgeConfigApi";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/auth";
 import { noPermissionForActionMessage } from "./no-permission-tooltip-utils";
 import { PERMISSION_KEYS, type PermissionKey } from "./permission-keys";
 
@@ -11,6 +12,8 @@ export interface UsePermissionsOutput {
   hasPermission: boolean;
   noPermissionsMessage?: string;
   isLoading?: boolean;
+  isError?: boolean;
+  error?: Error | null;
 }
 
 export interface UsePermissionsOptions {
@@ -27,14 +30,17 @@ export function usePermissions({
   deviceId,
   permissionKey
 }: UsePermissionsOptions): UsePermissionsOutput {
-  const { data, isLoading } = useQuery<PermissionsResponse>({
-    queryKey: ["permissions", deviceId ?? "platform"],
-    queryFn: async () => mockPermissions ? authPermissionsResponseBody : edgeConfigApi.getPermissions(deviceId),
+  const auth = useAuth();
+  const { data, isLoading, isError, error } = useQuery<PermissionsResponse>({
+    queryKey: ["permissions", deviceId ?? "platform", auth.user?.iss, auth.user?.sub],
+    queryFn: async ({ signal }) => mockPermissions ? authPermissionsResponseBody : edgeConfigApi.getPermissions(deviceId, signal),
+    enabled: mockPermissions || auth.isAuthenticated,
+    gcTime: 0,
   });
 
-  const hasPermission = data?.permissions?.includes(permissionKey) ?? false;
+  const hasPermission = !isError && (data?.permissions?.includes(permissionKey) ?? false);
   const noPermissionsMessage = !hasPermission ? noPermissionForActionMessage({permissionKey, deviceId: deviceId!}) : undefined;
-  return { hasPermission: hasPermission, noPermissionsMessage, isLoading: isLoading };
+  return { hasPermission, noPermissionsMessage, isLoading, isError, error };
 }
 
 const authPermissionsResponseBody = {

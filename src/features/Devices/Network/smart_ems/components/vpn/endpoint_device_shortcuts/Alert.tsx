@@ -9,6 +9,7 @@ export function NotInContainer() {
       <Button
         size="icon"
         variant="ghost"
+        aria-label="Endpoint not in VPN container"
       >
         <TriangleAlert className="text-muted-foreground"/>
       </Button>

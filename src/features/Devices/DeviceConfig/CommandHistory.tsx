@@ -16,7 +16,7 @@ export default function CommandHistory() {
     <div className="space-y-4">
       <Heading processing={isFetching}>
         <QueueListIcon className="w-7 h-7 mr-1" />
-        Command History
+        Activity
       </Heading>
 
       <DeviceSemsConfigExport />
@@ -42,14 +42,17 @@ export default function CommandHistory() {
               </TableRow>
             ) : (
               commands.map((command, index) => {
-                const ok = command.status === "success" || command.status === "pending";
+                const pending = command.status === "pending";
+                const tone = pending ? "border-blue-300 bg-blue-50 text-blue-700" :
+                  command.status === "success" ? "border-green-300 bg-green-50 text-green-700" : "border-red-300 bg-red-50 text-red-700";
                 return (
                   <TableRow key={index}>
                     <TableCell className="font-medium">{command.cmdName}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className={ok ? "border-green-300 bg-green-50 text-green-700" : "border-red-300 bg-red-50 text-red-700"}
+                        className={tone}
+                        title={pending ? "The device is applying this command; the result has not been reported yet." : undefined}
                       >
                         {command.status}
                       </Badge>

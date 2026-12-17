@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { WaterLoader } from "@/components/ui/water-loader";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/button";
@@ -7,22 +7,25 @@ import { Centered } from "@/features/Devices/Network/components";
 import { useNetworkPageStore } from "@/features/Devices/Network/stores";
 import usePostDeviceNetworkDiscover, { ScanResult } from "@/generated/edge-administration/hooks/network/usePostDeviceNetworkDiscover";
 import usePostNetworkOverview, { NetworkOverview } from "@/generated/edge-administration/hooks/network/usePostNetworkOverview";
-import useGetNetworkScanPorts from "@/generated/edge-administration/hooks/network/useGetNetworkScanPorts";
-import useGetNetworkScanRange from "@/generated/edge-administration/hooks/network/useGetNetworkScanRange";
 import usePostDeviceScanPorts from "@/generated/edge-administration/hooks/network/usePostDeviceScanPorts";
 import { client } from "@/generated/edge-administration/api";
 import DiscoveredEndpointsCard from "./DiscoveredEndpointsCard";
 import UnidentifiedEndpointsCard from "./UnidentifiedEndpointsCard";
 import ScanNetworkDialog, { ScanNetworkRange } from "./ScanNetworkDialog";
 import AssignEndpointDialog from "./AssignEndpointDialog";
-import EndpointDetailsPage from "./EndpointDetailsPage";
-import ServiceDetailsPage from "./ServiceDetailsPage";
-import { mergeConfiguredEndpoints, mergeEndpointsByIp } from "./overviewMerge";
+import EndpointDetailsDialog from "./EndpointDetailsDialog";
+import { endpointListKey, mergeConfiguredEndpoints, mergeEndpointsByIp } from "./overviewMerge";
 import EndpointCanvas from "./EndpointCanvas";
 import EndpointActions from "./EndpointActions";
 import DeviceGatewayCard from "@/features/Devices/Gateway/DeviceGatewayCard";
 import AssetsViewToggle from "./AssetsViewToggle";
 import { AssetsViewMode, loadViewMode, saveViewMode } from "./canvasLayout";
+import { readAssetsHighlight } from "@/features/Devices/DeviceSearch/deviceSearch";
+import { useAuth } from "@/auth";
+import { isForbidden } from "@/lib/errors";
+import { ErrorState } from "@/components/ui/page-state";
+import { PLATFORM_FUNCTIONS_QUERY_KEY, useNetworkScanEnabled } from "@/features/PlatformFunctions/platformFunctionsApi";
+import { ShowConnectionStateContext } from "./connectionStateContext";
 
 const BACKGROUND_REFRESH_INTERVAL_MS = 3000;
 
@@ -63,21 +66,112 @@ function excludeIpsCoveredByRanges(ips: string[], ranges: ScanNetworkRange[]): s
 // exactly that - the *last known* state, not necessarily the current one - it can lag behind
 // reality whenever the live scan can't run at all (e.g. the device has been unreachable via IoT
 // Hub for a while), since nothing updates these persisted statuses without a live scan.
-async function buildOfflineFallbackOverview(deviceId: string): Promise<NetworkOverview> {
-  const { data } = await client.GET("/{device}/network/last-known", { params: { path: { device: deviceId } } });
-  return data ?? { scanDefinition: { networkDefinition: "0.0.0.0", subnetMask: 32, ports: [] }, endpoints: [] };
+async function buildOfflineFallbackOverview(deviceId: string, signal: AbortSignal): Promise<NetworkOverview> {
+  const { data } = await client.GET("/{device}/network/last-known", { params: { path: { device: deviceId } }, signal });
+  if (!data) throw new Error("Configured assets returned no result");
+  return data;
 }
 
 export default function OverviewContentContainer() {
   const deviceId = useNetworkPageStore((s) => s.deviceId);
+  const auth = useAuth();
+  const identity = JSON.stringify([auth.user?.iss, auth.user?.sub]);
+  const [attempt, setAttempt] = useState(0);
+  const scanEnabled = useNetworkScanEnabled();
+  if (!auth.isAuthenticated) return null;
+  if (scanEnabled === undefined) {
+    return (
+      <Centered>
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <WaterLoader /> Loading assets...
+        </p>
+      </Centered>
+    );
+  }
+  // Keyed on the switch too, so toggling it starts a clean pipeline instead of mixing both modes.
+  return (
+    <ShowConnectionStateContext.Provider value={scanEnabled}>
+      <OverviewContent
+        key={`${identity}:${deviceId}:${attempt}:${scanEnabled}`}
+        deviceId={deviceId}
+        contextKey={[identity, deviceId, attempt]}
+        scanEnabled={scanEnabled}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
+    </ShowConnectionStateContext.Provider>
+  );
+}
 
-  const { data: catalogPorts, isLoading: isLoadingPorts, isError: isPortsError, refetch: refetchPorts } = useGetNetworkScanPorts(deviceId);
+function OverviewContent({ deviceId, contextKey, scanEnabled, onRetry }: {
+  deviceId: string;
+  contextKey: readonly [string, string, number];
+  scanEnabled: boolean;
+  onRetry: () => void;
+}) {
+  const [denied, setDenied] = useState(false);
+  const [scanDenied, setScanDenied] = useState(false);
+  const stopped = useRef(false);
+  // With the network scan disabled platform-wide the scan side never starts; everything else
+  // (configured assets, details, assigning) works exactly as with a stopped scan pipeline.
+  const scanStopped = useRef(!scanEnabled);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    stopped.current = false;
+    return () => { stopped.current = true; };
+  }, []);
+
+  function assertRunning(signal: AbortSignal, scope: "scan" | "read" = "scan") {
+    signal.throwIfAborted();
+    if (stopped.current || (scope === "scan" && scanStopped.current)) {
+      throw new DOMException("Network workflow stopped", "AbortError");
+    }
+  }
+
+  async function required<T>(signal: AbortSignal, request: () => Promise<T>, scope: "scan" | "read" = "scan"): Promise<T> {
+    assertRunning(signal, scope);
+    try {
+      const result = await request();
+      assertRunning(signal, scope);
+      return result;
+    } catch (error) {
+      if (!signal.aborted && !stopped.current && isForbidden(error)) {
+        if (scope === "read") {
+          stopped.current = true;
+          setDenied(true);
+        } else {
+          scanStopped.current = true;
+          setScanDenied(true);
+          // The scan may have been switched off platform-wide meanwhile - if so, this remounts in scan-free mode.
+          void queryClient.invalidateQueries({ queryKey: PLATFORM_FUNCTIONS_QUERY_KEY });
+        }
+      }
+      throw error;
+    }
+  }
+
+  const { data: catalogPorts, isLoading: isLoadingPorts, isError: isPortsError, refetch: refetchPorts } = useQuery({
+    queryKey: ["network-scan-ports", ...contextKey],
+    queryFn: ({ signal }) => required(signal, async () => {
+      const { data } = await client.GET("/{device}/network/scan-ports", { params: { path: { device: deviceId } }, signal });
+      return data;
+    }),
+    enabled: scanEnabled && Boolean(deviceId) && !denied && !scanDenied,
+    gcTime: 0,
+  });
   // The baseline scan range is derived server-side from this device's own configured endpoints'
   // IPs - see get_network_scan_range.py. `networkDefinition`/`subnetMask` are null when there's
   // no per-device evidence yet, but `suggestedIps` (endpoint types' default IPs, probed
   // individually, never persisted) can still be non-empty in that case. The whole response is
   // `undefined` only when there's truly nothing at all - no evidence and no type has a default.
-  const { data: scanRange, isLoading: isLoadingRange, isError: isRangeError, refetch: refetchRange } = useGetNetworkScanRange(deviceId);
+  const { data: scanRange, isLoading: isLoadingRange, isError: isRangeError, refetch: refetchRange } = useQuery({
+    queryKey: ["network-scan-range", ...contextKey],
+    queryFn: ({ signal }) => required(signal, async () => {
+      const { data } = await client.GET("/{device}/network/scan-range", { params: { path: { device: deviceId } }, signal });
+      return data;
+    }),
+    enabled: scanEnabled && Boolean(deviceId) && !denied && !scanDenied,
+    gcTime: 0,
+  });
   const { mutateAsync: discoverAsync } = usePostDeviceNetworkDiscover();
   const { mutateAsync: overviewAsync } = usePostNetworkOverview();
   const { mutateAsync: addDeviceScanPortsAsync } = usePostDeviceScanPorts();
@@ -100,8 +194,19 @@ export default function OverviewContentContainer() {
   const [rangeMaskInput, setRangeMaskInput] = useState("");
   const [detailsEndpointId, setDetailsEndpointId] = useState<string | null>(null);
   const [detailsServiceId, setDetailsServiceId] = useState<string | null>(null);
+  const [endpointOrder, setEndpointOrder] = useState<string[]>([]);
+  // An endpoint to scroll to and flash, named by the page's `?highlight=` (set by the device
+  // search's "Jump to Page"). Read from the location directly, once, so this component stays
+  // usable without a router.
+  const [highlightedEndpointId, setHighlightedEndpointId] = useState<string | null>(() =>
+    readAssetsHighlight(window.location.search),
+  );
   // Presentation only: the same endpoints, either as the accordion list or as tiles on a canvas.
-  const [viewMode, setViewMode] = useState<AssetsViewMode>(loadViewMode);
+  // Arriving for a highlight always shows the list, where the endpoint can be flashed (this is
+  // not persisted as the user's preference).
+  const [viewMode, setViewMode] = useState<AssetsViewMode>(() =>
+    highlightedEndpointId ? "list" : loadViewMode(),
+  );
   const changeViewMode = (mode: AssetsViewMode) => {
     setViewMode(mode);
     saveViewMode(mode);
@@ -124,26 +229,31 @@ export default function OverviewContentContainer() {
     ranges: ScanNetworkRange[],
     ips: string[],
     ports: number[],
+    signal: AbortSignal,
   ): Promise<NetworkOverview | null> {
+    assertRunning(signal);
     if (ranges.length === 0 && ips.length === 0) {
       // Nothing known/configured to scan yet - skip the network round-trip entirely and show
       // an empty result set instead of erroring (the user can add a range via Scan Network).
       return overviewAsync({
         deviceId,
+        signal,
         body: { scanResults: [], scanDefinition: { networkDefinition: "0.0.0.0", subnetMask: 32, ports } },
       });
     }
 
     const rangeScans = await Promise.all(
       ranges.map((r) =>
-        discoverAsync({ deviceId, body: { networkDefinition: r.networkDefinition, subnetMask: r.subnetMask, ports } })
+        discoverAsync({ deviceId, signal, body: { networkDefinition: r.networkDefinition, subnetMask: r.subnetMask, ports } })
       )
     );
 
+    assertRunning(signal);
     const ipScans = await Promise.all(
-      ips.map((ip) => discoverAsync({ deviceId, body: { networkDefinition: ip, subnetMask: 32, ports } }))
+      ips.map((ip) => discoverAsync({ deviceId, signal, body: { networkDefinition: ip, subnetMask: 32, ports } }))
     );
 
+    assertRunning(signal);
     const allScans = [...rangeScans, ...ipScans];
     const primaryScan = allScans.find((s) => s);
     if (!primaryScan) {
@@ -159,7 +269,7 @@ export default function OverviewContentContainer() {
       allScans.filter((s) => s && s !== primaryScan).map((s) => s!.payload.scanResults)
     );
 
-    return overviewAsync({ deviceId, body: { scanResults, scanDefinition: primaryScan.payload.scanDefinition } });
+    return overviewAsync({ deviceId, signal, body: { scanResults, scanDefinition: primaryScan.payload.scanDefinition } });
   }
 
   // The persisted baseline range (only present once there's real per-device evidence for it -
@@ -193,12 +303,13 @@ export default function OverviewContentContainer() {
   // concurrent fetches for the same query key and only ever has one fetch for this key in
   // flight at a time, which is what previously needed manual refs to enforce.
   const overviewQuery = useQuery({
-    queryKey: ["network-overview", deviceId, catalogPortsKey, scanRangeKey],
-    queryFn: () => runDiscoverAndOverview(baselineRanges, suggestedIps, catalogPorts ?? []),
-    enabled: Boolean(deviceId) && !isLoadingPorts && Boolean(catalogPorts) && !isLoadingRange,
-    refetchInterval: BACKGROUND_REFRESH_INTERVAL_MS,
+    queryKey: ["network-overview", ...contextKey, catalogPortsKey, scanRangeKey],
+    queryFn: ({ signal }) => required(signal, () => runDiscoverAndOverview(baselineRanges, suggestedIps, catalogPorts ?? [], signal)),
+    enabled: scanEnabled && Boolean(deviceId) && !denied && !scanDenied && !isPortsError && !isRangeError && !isLoadingPorts && Boolean(catalogPorts) && !isLoadingRange,
+    refetchInterval: !scanEnabled || denied || scanDenied ? false : BACKGROUND_REFRESH_INTERVAL_MS,
+    gcTime: 0,
   });
-  const overview = overviewQuery.data ?? undefined;
+  const overview = scanDenied ? undefined : overviewQuery.data ?? undefined;
 
   // What's actually configured for this device (endpoints/services already saved to the
   // database) is a plain backend read, independent of the device's own connectivity - unlike
@@ -207,47 +318,62 @@ export default function OverviewContentContainer() {
   // when the live scan errors, since a live scan that's simply empty right now (or hasn't
   // finished its first tick yet) shouldn't make already-configured endpoints disappear either.
   const offlineFallbackQuery = useQuery({
-    queryKey: ["network-offline-fallback", deviceId],
-    queryFn: () => buildOfflineFallbackOverview(deviceId),
-    enabled: Boolean(deviceId),
+    queryKey: ["network-offline-fallback", ...contextKey],
+    queryFn: ({ signal }) => required(signal, () => buildOfflineFallbackOverview(deviceId, signal), "read"),
+    enabled: Boolean(deviceId) && !denied,
+    gcTime: 0,
   });
 
   // The one-time custom scan (Scan Network dialog) - `enabled` is derived from whether a custom
   // range/IPs are currently set, so setting them (via `handleConfirmScan`) automatically fires
   // this query without a manual `.refetch()` call racing the not-yet-committed state update.
   const extraScanQuery = useQuery({
-    queryKey: ["network-extra-scan", deviceId, extraRange, extraPorts, extraIps, catalogPortsKey],
-    queryFn: () => {
+    queryKey: ["network-extra-scan", ...contextKey, extraRange, extraPorts, extraIps, catalogPortsKey],
+    queryFn: ({ signal }) => required(signal, () => {
       const allPorts = [...new Set([...(catalogPorts ?? []), ...extraPorts])];
       const ranges = extraRange ? [extraRange] : [];
-      return runDiscoverAndOverview(ranges, excludeIpsCoveredByRanges(extraIps, ranges), allPorts);
-    },
-    enabled: Boolean(deviceId) && (extraRange !== null || extraIps.length > 0 || extraPorts.length > 0),
+      return runDiscoverAndOverview(ranges, excludeIpsCoveredByRanges(extraIps, ranges), allPorts, signal);
+    }),
+    enabled: scanEnabled && Boolean(deviceId) && !denied && !scanDenied && (extraRange !== null || extraIps.length > 0 || extraPorts.length > 0),
+    gcTime: 0,
   });
-  const extraEndpoints = extraScanQuery.data?.endpoints ?? [];
+  const extraEndpoints = scanDenied ? [] : extraScanQuery.data?.endpoints ?? [];
 
   useEffect(() => {
-    if (extraScanQuery.isError) {
+    if (extraScanQuery.isError && !denied && !scanDenied) {
       toast.error("Failed to scan the custom network range. Please try again.");
     }
-  }, [extraScanQuery.isError]);
+  }, [extraScanQuery.isError, denied, scanDenied]);
 
   // Only reflects the manual one-time scan (Scan Network dialog), not the recurring background
   // autoscan - the "Scan Network" button shouldn't animate every few seconds just because the
   // baseline poll is refreshing.
   const isScanning = extraScanQuery.isFetching;
 
-  const handleRefresh = () => {
-    overviewQuery.refetch();
-    offlineFallbackQuery.refetch();
-    // Keep the custom scan's results fresh too, so they don't go stale after e.g. assigning one
-    // of its discovered hosts to a real endpoint elsewhere on the page.
-    if (extraRange || extraIps.length > 0) {
-      extraScanQuery.refetch();
+  // Resolves once the refreshed data has arrived, so callers can keep a loader up until then.
+  const handleRefresh = async () => {
+    if (stopped.current) return;
+    // Refetch reuses an in-flight first load, so explicitly retire pre-mutation requests.
+    await Promise.all(
+      ["network-offline-fallback", "network-overview", "network-extra-scan"].map((key) =>
+        queryClient.cancelQueries({ queryKey: [key, ...contextKey] }),
+      ),
+    );
+    if (stopped.current) return;
+    const refreshes: Promise<unknown>[] = [offlineFallbackQuery.refetch()];
+    if (!scanStopped.current) {
+      refreshes.push(overviewQuery.refetch());
+      // Keep the custom scan's results fresh too, so they don't go stale after e.g. assigning one
+      // of its discovered hosts to a real endpoint elsewhere on the page.
+      if (extraRange || extraIps.length > 0) {
+        refreshes.push(extraScanQuery.refetch());
+      }
     }
+    await Promise.allSettled(refreshes);
   };
 
   const handleConfirmScan = async (newRange: ScanNetworkRange | null, newExtraPorts: number[], newExtraIps: string[]) => {
+    if (stopped.current || scanStopped.current) return;
     setExtraRange(newRange);
     setExtraIps(newExtraIps);
     if (newExtraPorts.length === 0) {
@@ -259,9 +385,12 @@ export default function OverviewContentContainer() {
     // future cycle, so it no longer needs to be tracked as a separate "extra" port here.
     try {
       await addDeviceScanPortsAsync({ deviceId, body: { ports: newExtraPorts } });
+      if (stopped.current || scanStopped.current) return;
       await refetchPorts();
+      if (stopped.current || scanStopped.current) return;
       setExtraPorts([]);
     } catch {
+      if (stopped.current || scanStopped.current) return;
       // Persisting failed - fall back to at least scanning them once, same as before this port
       // list was persisted server-side, rather than silently dropping them.
       toast.error("Failed to save the additional ports for this device. Scanning them once instead.");
@@ -269,34 +398,11 @@ export default function OverviewContentContainer() {
     }
   };
 
-  // Checked before the scan-pipeline's own loading/error states, since the details pages fetch
-  // their own data independently and shouldn't be blocked by those.
-  if (detailsServiceId) {
-    return (
-      <div className="pt-2 pb-8 min-h-full">
-        <ServiceDetailsPage
-          serviceId={detailsServiceId}
-          onBack={() => setDetailsServiceId(null)}
-          onUpdated={handleRefresh}
-        />
-      </div>
-    );
+  if (denied) {
+    return <ErrorState title="Not permitted" onRetry={onRetry} />;
   }
 
-  if (detailsEndpointId) {
-    return (
-      <div className="pt-2 pb-8 min-h-full">
-        <EndpointDetailsPage
-          endpointId={detailsEndpointId}
-          onBack={() => setDetailsEndpointId(null)}
-          onOpenServiceDetails={setDetailsServiceId}
-          onUpdated={handleRefresh}
-        />
-      </div>
-    );
-  }
-
-  if (isLoadingPorts || isLoadingRange) {
+  if (!scanDenied && offlineFallbackQuery.data === undefined && (isLoadingPorts || isLoadingRange)) {
     return (
       <Centered>
         <p className="flex items-center gap-2 text-muted-foreground">
@@ -306,7 +412,7 @@ export default function OverviewContentContainer() {
     );
   }
 
-  if (isPortsError || isRangeError) {
+  if (!scanDenied && offlineFallbackQuery.data === undefined && (isPortsError || isRangeError)) {
     return (
       <Centered>
         <div className="flex flex-col items-center gap-3">
@@ -332,11 +438,11 @@ export default function OverviewContentContainer() {
   // a real failure needing a retry button; otherwise it's just the first tick still in flight.
   const hasNothingYet = overview === undefined && offlineFallbackQuery.data === undefined;
 
-  if (hasNothingYet && overviewQuery.isError && offlineFallbackQuery.isError) {
+  if (hasNothingYet && (!scanEnabled || scanDenied || overviewQuery.isError) && offlineFallbackQuery.isError) {
     return (
       <Centered>
         <div className="flex flex-col items-center gap-3">
-          <p className="text-sm text-destructive">Failed to scan the network. Please try again.</p>
+          <p className="text-sm text-destructive">Failed to load assets. Please try again.</p>
           <Button variant="outline" onClick={handleRefresh}>
             Retry
           </Button>
@@ -349,75 +455,104 @@ export default function OverviewContentContainer() {
     return (
       <Centered>
         <p className="flex items-center gap-2 text-muted-foreground">
-          <WaterLoader /> Scanning network...
+          <WaterLoader /> {scanEnabled ? "Scanning network..." : "Loading assets..."}
         </p>
       </Centered>
     );
   }
 
-  // Configured endpoints (from the DB) are always merged in underneath whatever the live scan
-  // currently finds - `mergeConfiguredEndpoints` lets live data (fresher) win per endpoint while
-  // still keeping configured-only entries around, shown as offline. Keyed by `endpoint_id` rather
-  // than `ip` here specifically, so multiple configured endpoints that happen to share an IP
-  // (e.g. several instances of the same type before each has its own real IP entered) still all
-  // show up instead of collapsing into one.
+  // Every successful overview includes complete configuration, including custom scans.
+  // Failed/pending refreshes retain their last successful data and timestamp.
+  const configuration = [offlineFallbackQuery, ...(scanDenied ? [] : [overviewQuery, extraScanQuery])]
+    .filter((snapshot) => snapshot.data != null)
+    .sort((a, b) => b.dataUpdatedAt - a.dataUpdatedAt)[0]?.data;
+  // Keep first-seen positions, not old values: DB/scan response order can change independently.
+  const endpointRanks = new Map(endpointOrder.map((key, index) => [key, index]));
   const endpoints = mergeConfiguredEndpoints(
     mergeEndpointsByIp(overview?.endpoints ?? [], extraEndpoints),
-    offlineFallbackQuery.data?.endpoints ?? [],
+    configuration?.endpoints.filter((endpoint) => endpoint.source === "configured"),
+  ).sort((a, b) =>
+    (endpointRanks.get(endpointListKey(a)) ?? endpointOrder.length) -
+    (endpointRanks.get(endpointListKey(b)) ?? endpointOrder.length),
   );
+  const nextEndpointOrder = endpoints.map(endpointListKey);
+  if (endpointOrder.length !== nextEndpointOrder.length ||
+    endpointOrder.some((key, index) => key !== nextEndpointOrder[index])) {
+    setEndpointOrder(nextEndpointOrder);
+  }
   const discovered = endpoints.filter((e) => e.source !== "unidentified");
   const unidentified = endpoints.filter((e) => e.source === "unidentified");
   const viewToggle = <AssetsViewToggle value={viewMode} onChange={changeViewMode} />;
+  const detailsEndpoint = endpoints.find((e) => e.endpoint_id != null && e.endpoint_id === detailsEndpointId) ?? null;
+  const openEndpointDetails = (endpointId: string) => {
+    setDetailsEndpointId(endpointId);
+    setDetailsServiceId(null);
+  };
+  const openServiceDetails = (serviceId: string) => {
+    const owner = endpoints.find((e) => e.ports.some((p) => p.service_id === serviceId));
+    if (!owner?.endpoint_id) return;
+    setDetailsEndpointId(owner.endpoint_id);
+    setDetailsServiceId(serviceId);
+  };
 
   return (
     <div className="grid gap-4 pt-2">
+      {scanDenied && (
+        <ErrorState
+          title="Not permitted"
+          message="Network discovery is not permitted. Showing configured endpoints with their last-known status."
+          onRetry={onRetry}
+        />
+      )}
+      {!scanDenied && (isPortsError || isRangeError) && (
+        <ErrorState
+          title="Failed to determine what to scan for this device."
+          onRetry={() => {
+            if (isPortsError) void refetchPorts();
+            if (isRangeError) void refetchRange();
+          }}
+        />
+      )}
+      <div className="flex justify-end px-3">
+        <EndpointActions
+          deviceId={deviceId}
+          onScan={() => setScanDialogOpen(true)}
+          isScanning={isScanning}
+          scanDisabled={scanDenied}
+          scanAvailable={scanEnabled}
+          onAddEndpoint={() => setAddEndpointOpen(true)}
+          leading={viewToggle}
+        />
+      </div>
       {viewMode === "list" ? (
         <>
           <div>
             <DeviceGatewayCard deviceId={deviceId} />
-            <div className="ml-10 h-6 w-0.5 bg-blue-600/30" aria-hidden="true" />
           </div>
           <DiscoveredEndpointsCard
             endpoints={discovered}
             deviceId={deviceId}
-            onScan={() => setScanDialogOpen(true)}
-            isScanning={isScanning}
-            onAddEndpoint={() => setAddEndpointOpen(true)}
             onEndpointCreated={handleRefresh}
-            onOpenDetails={setDetailsEndpointId}
-            onOpenServiceDetails={setDetailsServiceId}
-            viewToggle={viewToggle}
+            onOpenDetails={openEndpointDetails}
+            highlightedEndpointId={highlightedEndpointId}
+            onHighlightDone={() => setHighlightedEndpointId(null)}
           />
           <UnidentifiedEndpointsCard endpoints={unidentified} deviceId={deviceId} onEndpointCreated={handleRefresh} />
         </>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <h2 className="text-lg font-semibold leading-none tracking-tight">Endpoints &amp; Services</h2>
-              <p className="text-sm text-muted-foreground">
-                Every endpoint as a tile - drag them to arrange your own layout. Tiles show each service and its state.
-              </p>
-            </div>
-            <EndpointActions
-              onScan={() => setScanDialogOpen(true)}
-              isScanning={isScanning}
-              onAddEndpoint={() => setAddEndpointOpen(true)}
-              leading={viewToggle}
-            />
-          </div>
           <EndpointCanvas
             endpoints={endpoints}
             deviceId={deviceId}
             onEndpointCreated={handleRefresh}
-            onOpenDetails={setDetailsEndpointId}
-            onOpenServiceDetails={setDetailsServiceId}
+            onOpenDetails={openEndpointDetails}
+            onOpenServiceDetails={openServiceDetails}
           />
         </div>
       )}
 
       <ScanNetworkDialog
-        open={scanDialogOpen}
+        open={scanEnabled && scanDialogOpen && !scanDenied}
         onOpenChange={setScanDialogOpen}
         extraPorts={extraPorts}
         extraIps={extraIps}
@@ -434,6 +569,17 @@ export default function OverviewContentContainer() {
         onOpenChange={setAddEndpointOpen}
         deviceId={deviceId}
         onCreated={handleRefresh}
+      />
+
+      <EndpointDetailsDialog
+        endpoint={detailsEndpoint}
+        serviceId={detailsServiceId}
+        deviceId={deviceId}
+        onClose={() => {
+          setDetailsEndpointId(null);
+          setDetailsServiceId(null);
+        }}
+        onChanged={handleRefresh}
       />
     </div>
   );

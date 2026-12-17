@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { ClipboardIcon } from "@radix-ui/react-icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useClipboardCopy } from "../../../hooks";
+import { useId } from "react";
 
 interface Props {
   readonly virtualIp?: string;
@@ -11,6 +12,7 @@ interface Props {
 
 export function CopyVirtualIp({ virtualIp }: Props) {
   const { copy } = useClipboardCopy()
+  const inputId = useId();
 
   if (!virtualIp) {
     return (
@@ -26,13 +28,13 @@ export function CopyVirtualIp({ virtualIp }: Props) {
         clicking on the button.
       </p>
       <div>
-        <Label htmlFor="virtual-ip">Virtual IP</Label>
+        <Label htmlFor={inputId}>Virtual IP</Label>
         <div className="flex gap-1">
-          <Input id="virtual-ip" disabled value={virtualIp} />
+          <Input id={inputId} disabled value={virtualIp} />
           <TooltipProvider>
             <Tooltip>
-              <TooltipTrigger>
-                <Button variant="outline" size="icon" onClick={async () => await copy(virtualIp)}>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="outline" size="icon" aria-label="Copy virtual IP" onClick={async () => await copy(virtualIp)}>
                   <ClipboardIcon />
                 </Button>
               </TooltipTrigger>

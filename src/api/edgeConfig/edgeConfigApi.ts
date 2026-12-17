@@ -2,6 +2,16 @@ import axios, { AxiosError } from "axios";
 import { NetworkScanData } from "./networkDiscover/networkDiscoverInterfaces";
 import { getAccessToken } from "@/auth";
 import { CMD_PROXY_MODULE_NAME, NETWORK_DISCOVER_MODULE_NAME } from "./moduleNames";
+import type {
+  CellularInterfaceConfig,
+  DeviceConfigActivateResponse,
+  DeviceConfigSaveResponse,
+  DeviceConfigState,
+  LanSectionConfig,
+  NatSectionConfig,
+  NtpSectionConfig,
+  PortForwardingSectionConfig,
+} from "./deviceConfigState";
 
 export const edgeConfigApiInstance = axios.create({
   baseURL: `${import.meta.env.VITE_API_URI}`,
@@ -58,6 +68,24 @@ const getDevice = async (deviceId: string | undefined) => {
   return data;
 }
 
+const getDeviceMaintenanceMode = async (deviceId: string) => {
+  const { data } = await edgeConfigApiInstance.get(`/devices/${encodeURIComponent(deviceId)}/maintenance-mode`);
+  return data;
+}
+
+const setDeviceMaintenanceMode = async (deviceId: string, maintenance_mode: boolean) => {
+  const { data } = await edgeConfigApiInstance.patch(
+    `/devices/${encodeURIComponent(deviceId)}/maintenance-mode`,
+    { maintenance_mode },
+  );
+  return data;
+}
+
+const getDeviceMaintenanceModes = async () => {
+  const { data } = await edgeConfigApiInstance.get('/devices/maintenance-mode');
+  return data;
+}
+
 const getSmartEmsInfo = async (deviceId: string | undefined) => {
   const { data } = await edgeConfigApiInstance.get(`/${deviceId}/smartems/info`);
   return data;
@@ -73,18 +101,13 @@ const getSmartEmsStatus = async (deviceId: string | undefined) => {
   return data;
 }
 
-const getModules = async (deviceId: string | undefined) => {
-  const { data } = await edgeConfigApiInstance.get(`/${deviceId}/modules`);
+const getModules = async (deviceId: string | undefined, signal?: AbortSignal) => {
+  const { data } = await edgeConfigApiInstance.get(`/${deviceId}/modules`, { signal });
   return data;
 }
 
-const getConfigStatus = async (deviceId: string | undefined, payload: any) => {
-  const { data } = await edgeConfigApiInstance.post(`/${deviceId}/config/status`, payload);
-  return data;
-}
-
-const getSmartEmsConfigLan = async (deviceId: string | undefined) => {
-  const { data } = await edgeConfigApiInstance.get(`/${deviceId}/smartems/config/lan`);
+const getConfigStatus = async (deviceId: string | undefined, payload: { modules?: string[] }, signal?: AbortSignal) => {
+  const { data } = await edgeConfigApiInstance.post(`/${deviceId}/config/status`, payload, { signal });
   return data;
 }
 
@@ -93,8 +116,37 @@ const getSmartEmsConfigExport = async (deviceId: string | undefined) => {
   return data;
 }
 
-const postSmartEmsConfigLan = async (deviceId: string | undefined, payload: any) => {
-  const { data } = await edgeConfigApiInstance.post(`/${deviceId}/smartems/configure/lan`, payload);
+const getDeviceConfigState = async (deviceId: string, signal?: AbortSignal) => {
+  const { data } = await edgeConfigApiInstance.get<DeviceConfigState>(`/${deviceId}/smartems/config/state`, { signal });
+  return data;
+}
+
+const putDeviceConfigDesiredLan = async (deviceId: string, payload: LanSectionConfig) => {
+  const { data } = await edgeConfigApiInstance.put<DeviceConfigSaveResponse>(`/${deviceId}/smartems/config/desired/lan`, payload);
+  return data;
+}
+
+const putDeviceConfigDesiredNat = async (deviceId: string, payload: NatSectionConfig) => {
+  const { data } = await edgeConfigApiInstance.put<DeviceConfigSaveResponse>(`/${deviceId}/smartems/config/desired/nat`, payload);
+  return data;
+}
+
+const putDeviceConfigDesiredPortForwarding = async (deviceId: string, payload: PortForwardingSectionConfig) => {
+  const { data } = await edgeConfigApiInstance.put<DeviceConfigSaveResponse>(`/${deviceId}/smartems/config/desired/port-forwarding`, payload);
+  return data;
+}
+
+const postDeviceConfigActivate = async (deviceId: string, options?: { applyNow?: boolean }) => {
+  const { data } = await edgeConfigApiInstance.post<DeviceConfigActivateResponse>(
+    `/${deviceId}/smartems/config/activate`,
+    undefined,
+    options?.applyNow ? { params: { apply_now: true } } : undefined,
+  );
+  return data;
+}
+
+const postDeviceConfigApplyNow = async (deviceId: string) => {
+  const { data } = await edgeConfigApiInstance.post<DeviceConfigState>(`/${deviceId}/smartems/config/apply-now`);
   return data;
 }
 
@@ -130,6 +182,153 @@ const invokeDirectMethod = async (deviceId: string | undefined, module: string, 
 
 const getDeployments = async () => {
   const { data } = await edgeConfigApiInstance.get('/deployments');
+  return data;
+}
+
+const getDeploymentDefinitions = async () => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/definitions');
+  return data;
+}
+
+const createDeploymentDefinition = async (payload: {
+  name: string;
+  deployment_type: "IOTEDGE" | "COMPOSE";
+  description: string | null;
+}) => {
+  const { data } = await edgeConfigApiInstance.post('/deployment-management/definitions', payload);
+  return data;
+}
+
+const updateDeploymentDefinition = async (id: number, payload: {
+  name: string;
+  deployment_type: "IOTEDGE" | "COMPOSE";
+  description: string | null;
+}) => {
+  const { data } = await edgeConfigApiInstance.put(`/deployment-management/definitions/${id}`, payload);
+  return data;
+}
+
+const getDeploymentVersions = async (id: number) => {
+  const { data } = await edgeConfigApiInstance.get(`/deployment-management/definitions/${id}/versions`);
+  return data;
+}
+
+const getDeploymentIotEdgeRuntimeDefaults = async () => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/iotedge-runtime-defaults');
+  return data;
+}
+
+const getDeploymentRegistryRepositories = async () => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/registry/repositories');
+  return data;
+}
+
+const getDeploymentRegistryTags = async (repository: string) => {
+  const path = repository.split("/").map(encodeURIComponent).join("/");
+  const { data } = await edgeConfigApiInstance.get(
+    `/deployment-management/registry/repositories/${path}/tags`,
+  );
+  return data;
+}
+
+const createDeploymentVersion = async (id: number, payload: {
+  change_note: string;
+  definition: object;
+}) => {
+  const { data } = await edgeConfigApiInstance.post(`/deployment-management/definitions/${id}/versions`, payload);
+  return data;
+}
+
+const getTargetRules = async () => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/target-rules');
+  return data;
+}
+
+const getTargetRuleValues = async () => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/target-rule-values');
+  return data;
+}
+
+const createTargetRule = async (payload: {
+  name: string;
+  expression: { key: string; values: string[]; operator: "AND" | "OR" }[];
+  excluded_device_ids: string[];
+}) => {
+  const { data } = await edgeConfigApiInstance.post('/deployment-management/target-rules', payload);
+  return data;
+}
+
+const updateTargetRule = async (id: number, payload: {
+  name: string;
+  expression: { key: string; values: string[]; operator: "AND" | "OR" }[];
+  excluded_device_ids: string[];
+}) => {
+  const { data } = await edgeConfigApiInstance.put(`/deployment-management/target-rules/${id}`, payload);
+  return data;
+}
+
+const deleteTargetRule = async (id: number) => {
+  const { data } = await edgeConfigApiInstance.delete(`/deployment-management/target-rules/${id}`);
+  return data;
+}
+
+const previewDeploymentRun = async (payload: {
+  deployment_version_id: number;
+  rule_id: number;
+}) => {
+  const { data } = await edgeConfigApiInstance.post('/deployment-management/executions/preview', payload);
+  return data;
+}
+
+const createDeploymentRun = async (payload: {
+  deployment_version_id: number;
+  rule_version_id: number;
+  idempotency_key: string;
+}) => {
+  const { data } = await edgeConfigApiInstance.post('/deployment-management/executions', payload);
+  return data;
+}
+
+const getDeviceDeployments = async (deviceId: string) => {
+  const { data } = await edgeConfigApiInstance.get(`/deployment-management/devices/${encodeURIComponent(deviceId)}/deployments`);
+  return data;
+}
+
+const createDeviceDeploymentRun = async (deviceId: string, payload: {
+  deployment_version_id: number;
+  idempotency_key: string;
+}) => {
+  const { data } = await edgeConfigApiInstance.post(`/deployment-management/devices/${encodeURIComponent(deviceId)}/executions`, payload);
+  return data;
+}
+
+const getDeploymentRuns = async (limit = 100, offset = 0) => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/executions', {
+    params: { limit, offset },
+  });
+  return data;
+}
+
+const getDeploymentRun = async (id: string) => {
+  const { data } = await edgeConfigApiInstance.get(`/deployment-management/executions/${id}`);
+  return data;
+}
+
+const retryDeploymentDispatch = async (runId: string, deviceId: string) => {
+  const { data } = await edgeConfigApiInstance.post(
+    `/deployment-management/executions/${runId}/devices/${encodeURIComponent(deviceId)}/retry`,
+  );
+  return data;
+}
+
+const getDeploymentHistory = async (params: {
+  limit?: number;
+  offset?: number;
+  status?: string;
+  deployment_id?: number;
+  search?: string;
+}) => {
+  const { data } = await edgeConfigApiInstance.get('/deployment-management/history', { params });
   return data;
 }
 
@@ -198,11 +397,16 @@ const postInfluxBucketCreate = async (deviceId: string | undefined) => {
   return data;
 }
 
-const getPermissions = async (deviceId: string | undefined) => {
+const getDeviceManagementPermissions = async (signal?: AbortSignal): Promise<{ can_create: boolean; deletable_device_ids: string[] }> => {
+  const { data } = await edgeConfigApiInstance.get('/auth/permissions/device-management', { signal });
+  return data;
+}
+
+const getPermissions = async (deviceId: string | undefined, signal?: AbortSignal) => {
   const resourceType = deviceId ? "device" : "platform";
   const url = `/auth/permissions/${resourceType}`;
   const params = deviceId ? { device_id: deviceId } : {};
-  const { data } = await edgeConfigApiInstance.get(url, { params });
+  const { data } = await edgeConfigApiInstance.get(url, { params, signal });
   return data;
 }
 
@@ -300,6 +504,11 @@ const getUserTeamAssignments = async (userId: string) => {
   const { data } = await edgeConfigApiInstance.get(`/auth/users/${userId}/teams`);
   return data;
 }
+
+const setUserAdmin = async (userId: string, isAdmin: boolean) => {
+  const { data } = await edgeConfigApiInstance.put(`/auth/users/${encodeURIComponent(userId)}/admin`, { is_admin: isAdmin });
+  return data;
+}
 const createScope = async (
   payload: { name: string; description: string | null; attr: Record<string, unknown>; access_rule: "ALL" | "ANY" },
 ) => {
@@ -349,9 +558,19 @@ const createDevice = async (
     body.meta = meta;
   }
   if (registrationId) {
-    body.registration_id_generated = registrationId;
+    body.registrationId = registrationId;
   }
   const { data } = await edgeConfigApiInstance.put(`/devices/${deviceId}`, body);
+  return data;
+};
+
+const putDeviceConfigDesiredCellular = async (deviceId: string, payload: CellularInterfaceConfig) => {
+  const { data } = await edgeConfigApiInstance.put<DeviceConfigSaveResponse>(`/${deviceId}/smartems/config/desired/cellular`, payload);
+  return data;
+};
+
+const putDeviceConfigDesiredNtp = async (deviceId: string, payload: NtpSectionConfig) => {
+  const { data } = await edgeConfigApiInstance.put<DeviceConfigSaveResponse>(`/${deviceId}/smartems/config/desired/ntp`, payload);
   return data;
 };
 
@@ -374,23 +593,84 @@ const deleteDeviceTemplateVariable = async (name: string): Promise<void> => {
   await edgeConfigApiInstance.delete(`/platform/device-template-variables/${encodeURIComponent(name)}`);
 };
 
+const testDeviceConfig = async (): Promise<{ valid: boolean; message: string }> => {
+  const { data } = await edgeConfigApiInstance.post('/platform/test-device-config');
+  return data;
+};
+
+const applyDeviceTemplateVariables = async (): Promise<{ devices: number; variables: number }> => {
+  const { data } = await edgeConfigApiInstance.post('/platform/device-template-variables/apply');
+  return data;
+};
+
+export interface SemsComplianceCounts {
+  total: number;
+  with_template: number;
+  without_template: number;
+}
+
+export interface SemsCompliance extends SemsComplianceCounts {
+  template_name: string;
+  device_types: (SemsComplianceCounts & { name: string })[];
+}
+
+const getSemsCompliance = async (): Promise<SemsCompliance> => {
+  const { data } = await edgeConfigApiInstance.get('/platform/sems-compliance');
+  return data;
+};
+
+const getDeviceCreationReadiness = async (): Promise<{ ready: boolean; missing: string[]; tpm_available: boolean }> => {
+  const { data } = await edgeConfigApiInstance.get('/platform/device-creation-readiness');
+  return data;
+};
+
 
 export const edgeConfigApi = {
   getDevices,
   getDevice,
+  getDeviceMaintenanceMode,
+  setDeviceMaintenanceMode,
+  getDeviceMaintenanceModes,
   getSmartEmsInfo,
   putDeploymentTag,
   getSmartEmsStatus,
   getModules,
   getConfigStatus,
-  getSmartEmsConfigLan,
-  postSmartEmsConfigLan,
+  getDeviceConfigState,
+  putDeviceConfigDesiredLan,
+  putDeviceConfigDesiredNat,
+  putDeviceConfigDesiredPortForwarding,
+  postDeviceConfigActivate,
+  putDeviceConfigDesiredCellular,
+  putDeviceConfigDesiredNtp,
+  postDeviceConfigApplyNow,
   scanNetwork,
   getPeriodicNetworkScanResult,
   getTwinConfig,
   postTwinConfig,
   invokeDirectMethod,
   getDeployments,
+  getDeploymentDefinitions,
+  createDeploymentDefinition,
+  updateDeploymentDefinition,
+  getDeploymentVersions,
+  getDeploymentIotEdgeRuntimeDefaults,
+  getDeploymentRegistryRepositories,
+  getDeploymentRegistryTags,
+  createDeploymentVersion,
+  getTargetRules,
+  getTargetRuleValues,
+  createTargetRule,
+  updateTargetRule,
+  deleteTargetRule,
+  previewDeploymentRun,
+  createDeploymentRun,
+  getDeviceDeployments,
+  createDeviceDeploymentRun,
+  getDeploymentRuns,
+  getDeploymentRun,
+  retryDeploymentDispatch,
+  getDeploymentHistory,
   getDeploymentStatus,
   getConnectionStatus,
   nmShow,
@@ -407,6 +687,7 @@ export const edgeConfigApi = {
   postInfluxBucketCreate,
   postWebFtpWriteFile,
   getPermissions,
+  getDeviceManagementPermissions,
   getRoles,
   getRoleDetails,
   deleteRole,
@@ -429,6 +710,7 @@ export const edgeConfigApi = {
   addUserToTeam,
   removeUserFromTeam,
   getUserTeamAssignments,
+  setUserAdmin,
   getEventData,
   getAvailableTemplates,
   saveSelectedTemplates,
@@ -437,5 +719,9 @@ export const edgeConfigApi = {
   getDevicesWithMetaKey,
   getDeviceTemplateVariables,
   setDeviceTemplateVariable,
-  deleteDeviceTemplateVariable
+  deleteDeviceTemplateVariable,
+  testDeviceConfig,
+  applyDeviceTemplateVariables,
+  getSemsCompliance,
+  getDeviceCreationReadiness
 }

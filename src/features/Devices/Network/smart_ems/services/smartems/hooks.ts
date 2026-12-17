@@ -90,6 +90,12 @@ export interface VpnContainerClientDevice {
   id: number;
   endpointDevices: EndpointDevice[];
   seenAt: string;
+  virtualSubnetCidr?: number;
+}
+
+export function getVpnEndpointCapacity(cidrlike?: number): number | undefined {
+  if (!Number.isInteger(cidrlike) || (cidrlike as number) < 1 || (cidrlike as number) > 32) return undefined;
+  return 2 ** (32 - (cidrlike as number)) - 1;
 }
 
 interface ListVpnContainerResults {
