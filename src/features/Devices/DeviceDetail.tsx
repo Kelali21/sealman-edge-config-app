@@ -100,17 +100,12 @@ export default function DeviceDetail() {
             <Route
               path=""
               element={
-                <DevicePanel
-                  title="Information"
-                  description="Hardware, firmware and the metadata stored for this device. Metadata is edited on the Assets tab."
-                >
-                  <DeviceInformation
-                    data={device.data}
-                    isPending={device.isPending}
-                    isError={device.isError}
-                    error={device.error as any}
-                  />
-                </DevicePanel>
+                <DeviceInformation
+                  data={device.data}
+                  isPending={device.isPending}
+                  isError={device.isError}
+                  error={device.error}
+                />
               }
             />
             <Route path="device-config/*" element={<DeviceConfig />} />
