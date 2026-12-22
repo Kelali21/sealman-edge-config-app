@@ -41,6 +41,14 @@ export const SUPPORTED_OUTLETS: ReadonlyArray<OutletInfo> = [
     componentKind: "device",
   },
   {
+    target: "device",
+    placement: "section",
+    label: "Device info section",
+    description: "A card on the device info page.",
+    contextFields: ["deviceId", "deviceTypeId"],
+    componentKind: "device",
+  },
+  {
     target: "endpoint",
     placement: "section",
     label: "Endpoint details section",

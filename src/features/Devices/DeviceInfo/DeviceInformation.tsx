@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Badge, { BadgeColor } from "@/components/Typography/Badge";
 import { ErrorState, InlineAlert, LoadingState } from "@/components/ui/page-state";
 import DevicePanel from "../DevicePanel";
-import DeviceMonitoring from "./DeviceMonitoring";
 import { formatMetadataValue } from "@/features/PlatformTypes/FieldValueInput";
 import useGetDeviceMetadata from "@/generated/edge-administration/hooks/device_metadata/useGetDeviceMetadata";
 import useGetDeviceTypes from "@/generated/edge-administration/hooks/device_types/useGetDeviceTypes";
@@ -81,7 +80,6 @@ export default function DeviceInformation({ data, isPending, isError, error }: D
             <ErrorState title="Device information unavailable" />}
         </DevicePanel>
       ) : <DeviceFacts data={data} />}
-      {data && <DeviceMonitoring deviceId={data.deviceId} />}
     </div>
   );
 }
