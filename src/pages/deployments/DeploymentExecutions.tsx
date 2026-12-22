@@ -83,6 +83,25 @@ function statusLabel(value: string) {
   return value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function eventDetails(state: string) {
+  switch (state.toUpperCase()) {
+    case "QUEUED":
+      return "Dispatch is queued and waiting for an available worker.";
+    case "DISPATCHING":
+      return "The deployment is being sent to IoT Hub.";
+    case "SUBMITTED":
+      return "IoT Hub accepted the update; waiting for the device to report it.";
+    case "APPLIED":
+      return "The device reported the requested deployment as applied.";
+    case "FAILED":
+      return "The deployment failed. Review the dispatch status and retry if appropriate.";
+    case "SUPERSEDED":
+      return "A newer deployment assignment replaced this execution.";
+    default:
+      return `Execution status: ${statusLabel(state)}.`;
+  }
+}
+
 export default function DeploymentExecutions() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -273,7 +292,7 @@ export default function DeploymentExecutions() {
             <p className="mt-1 text-sm text-muted-foreground">Device membership and delivery status are snapshotted for this run.</p>
           </div>
           <Table>
-            <TableHeader><TableRow className="bg-muted/30"><TableHead>Device</TableHead><TableHead>Customer / site</TableHead><TableHead>Device type</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow className="bg-muted/30"><TableHead>Device</TableHead><TableHead>Customer / site</TableHead><TableHead>Device type</TableHead><TableHead>Status</TableHead><TableHead>Event details</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {detail.devices.map((device) => (
                 <TableRow key={device.device_id}>
@@ -281,10 +300,11 @@ export default function DeploymentExecutions() {
                   <TableCell>{String(device.metadata.customer ?? device.metadata.site ?? device.metadata.name ?? "—")}</TableCell>
                   <TableCell>{device.device_type}</TableCell>
                   <TableCell><Badge variant="outline" className={stateStyle[device.state] ?? stateStyle.PENDING}>{statusLabel(device.state)}</Badge></TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{eventDetails(device.state)}</TableCell>
                   <TableCell>{device.state === "FAILED" && <Button size="sm" variant="outline" disabled={retryMutation.isPending} onClick={() => retryMutation.mutate(device.device_id)}>{retryMutation.isPending && retryMutation.variables === device.device_id ? "Queueing..." : "Retry"}</Button>}</TableCell>
                 </TableRow>
               ))}
-              {!detail.devices.length && <TableRow><TableCell colSpan={5} className="py-12 text-center text-sm text-muted-foreground">No visible devices are attached to this execution.</TableCell></TableRow>}
+              {!detail.devices.length && <TableRow><TableCell colSpan={6} className="py-12 text-center text-sm text-muted-foreground">No visible devices are attached to this execution.</TableCell></TableRow>}
             </TableBody>
           </Table>
           {retryMutation.isError && <p className="border-t px-5 py-3 text-sm text-destructive">Could not queue the retry. The assignment may have been superseded; refresh the execution and try again.</p>}

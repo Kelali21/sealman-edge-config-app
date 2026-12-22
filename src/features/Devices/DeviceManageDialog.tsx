@@ -70,7 +70,7 @@ export default function DeviceManageDialog({ canCreate }: { canCreate: boolean }
   };
 
   const handleCreate = async () => {
-    if (platformIncomplete) return;
+    if (!canCreate || platformIncomplete) return;
     if (!deviceId.trim()) { setError("Device ID is required"); return; }
     if (!typeId) { setError("Device type is required"); return; }
     const validationError = validateFields(fieldValues, effectiveFields);
@@ -97,11 +97,9 @@ export default function DeviceManageDialog({ canCreate }: { canCreate: boolean }
     } finally { setLoading(false); }
   };
 
-  if (!canCreate) return null;
-
   return (
     <>
-      <Button onClick={openDialog}>Add Device</Button>
+      <Button disabled={!canCreate} title={!canCreate ? "You do not have permission to create devices." : undefined} onClick={openDialog}>Add Device</Button>
 
       <Dialog open={open} onOpenChange={(next) => !next && closeDialog()}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -204,7 +202,7 @@ export default function DeviceManageDialog({ canCreate }: { canCreate: boolean }
               {success ? "Close" : "Cancel"}
             </Button>
             {!success && (
-              <Button onClick={handleCreate} disabled={loading || platformIncomplete}>
+              <Button onClick={handleCreate} disabled={!canCreate || loading || platformIncomplete}>
                 {loading && <WaterLoader />}
                 {loading ? "Processing..." : "Create"}
               </Button>
@@ -217,19 +215,18 @@ export default function DeviceManageDialog({ canCreate }: { canCreate: boolean }
 }
 
 export function DeleteDeviceButton({ deviceId, canDelete, onDelete }: { deviceId: string; canDelete: boolean; onDelete: () => void }) {
-  if (!canDelete) return null;
-
   return (
     <>
       <Button
         variant="ghost"
         size="icon"
+        disabled={!canDelete}
         onClick={(event) => {
           event.stopPropagation();
           onDelete();
         }}
-        className="h-8 w-8 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-        title="Delete device"
+        className={`h-8 w-8 text-muted-foreground hover:text-destructive ${canDelete ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100" : "opacity-50"}`}
+        title={canDelete ? "Delete device" : "You do not have permission to delete this device."}
         aria-label={`Delete device ${deviceId}`}
       >
         <TrashIcon />

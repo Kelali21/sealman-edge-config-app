@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import SearchFilterChips from "../SearchFilterChips";
 import useDeviceStore from "../../deviceStore";
 
-const suggestions = vi.hoisted(() => vi.fn());
+const { suggestions, metadataFields } = vi.hoisted(() => ({ suggestions: vi.fn(), metadataFields: vi.fn() }));
 vi.mock("@/generated/edge-administration/hooks/devices/useSearchSuggestions", () => ({
   default: suggestions,
   MIN_SUGGESTION_LENGTH: 3,
@@ -25,10 +25,7 @@ vi.mock("@/generated/edge-administration/hooks/devices/useSearchKeys", () => ({
 }));
 vi.mock("@/features/PlatformTypes/useDeviceMetadataFields", () => ({
   default: () => ({
-    fields: [
-      ["country_code", { label: "Country Code", required: true }],
-      ["city", { label: "City", required: true }],
-    ],
+    fields: metadataFields(),
     isLoading: false,
   }),
 }));
@@ -39,6 +36,10 @@ beforeEach(() => {
   useDeviceStore.setState({ searchChips: [], columnValueFilters: {}, globalFilter: "", columnFilters: [] });
   suggestions.mockReset();
   suggestions.mockReturnValue(result(["Berlin", "Bergen"]));
+  metadataFields.mockReturnValue([
+    ["country_code", { label: "Country Code", required: true }],
+    ["city", { label: "City", required: true }],
+  ]);
 });
 
 async function openValueStep(user: ReturnType<typeof userEvent.setup>, parameter: string) {
@@ -61,6 +62,7 @@ describe("Add Filter", () => {
     await user.click(screen.getByRole("menuitem", { name: "Devices" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Device ID",
+      "Any metadata field",
       "Country Code",
       "City",
     ]);
@@ -73,6 +75,28 @@ describe("Add Filter", () => {
     expect(screen.getByRole("menuitem", { name: "Devices" })).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.getByRole("menuitem", { name: "Endpoints" })).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.getByRole("menuitem", { name: "Services" })).toHaveAttribute("aria-haspopup", "menu");
+  });
+
+  it("limits a long device field list and finds fields by label or key", async () => {
+    metadataFields.mockReturnValue(Array.from({ length: 12 }, (_, index) => [`field_${index}`, { label: `Field ${index}` }]));
+    const user = userEvent.setup();
+    render(<SearchFilterChips />);
+    await user.click(screen.getByRole("button", { name: "Apply Filters" }));
+    await user.click(screen.getByRole("menuitem", { name: "Devices" }));
+    expect(screen.getAllByRole("menuitem")).toHaveLength(10);
+    expect(screen.queryByRole("menuitem", { name: "Field 11" })).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Find a Devices field" }), "field_11");
+    await user.click(screen.getByRole("menuitem", { name: "Field 11" }));
+    await user.type(screen.getByRole("combobox", { name: "Field 11 value" }), "value{Enter}");
+    expect(useDeviceStore.getState().searchChips).toEqual([{ type: "field", field: "field_11", label: "Field 11", value: "value" }]);
+  });
+
+  it("can filter across any device metadata field", async () => {
+    const user = userEvent.setup();
+    render(<SearchFilterChips />);
+    const input = await openValueStep(user, "Any metadata field");
+    await user.type(input, "Berlin{Enter}");
+    expect(useDeviceStore.getState().searchChips).toEqual([{ type: "metadata", label: "Any metadata field", value: "Berlin" }]);
   });
 
   it("narrows the field list down by typing and says when it is capped", async () => {

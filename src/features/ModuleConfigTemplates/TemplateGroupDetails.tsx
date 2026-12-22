@@ -124,18 +124,16 @@ export default function TemplateGroupDetails({ group, canWrite, onSaved, onDelet
 
         {error && <InlineAlert>{error}</InlineAlert>}
 
-        {canWrite && (
           <div className="flex items-center justify-between gap-3">
             {group && group.template_count === 0 ? (
-              <Button type="button" variant="outline" className="text-red-700" disabled={busy} onClick={() => void remove()}>
+              <Button type="button" variant="outline" className="text-red-700" disabled={!canWrite || busy} onClick={() => void remove()}>
                 Delete template group
               </Button>
             ) : <span />}
-            <Button type="submit" disabled={busy || !valid || !dirty}>
+            <Button type="submit" disabled={!canWrite || busy || !valid || !dirty}>
               {group ? "Save template group" : "Create template group"}
             </Button>
           </div>
-        )}
       </form>
     </section>
   );

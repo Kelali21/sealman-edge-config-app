@@ -9,15 +9,17 @@ import { useAuth } from "@/auth";
 import { useActiveBranding } from "@/features/Appearance/appearanceStore";
 import { Button } from "@/components/ui/button";
 
-// Docs and Help are placeholders until the targets exist.
-const HEADER_LINKS = [
-  { label: "Docs", href: "#" },
-  { label: "Help", href: "#" },
-];
-
 export default function AppHeader() {
   const auth = useAuth();
   const logo = useActiveBranding().logoUrl ?? defaultLogo;
+  const injectedEnv = (globalThis as typeof globalThis & { import_meta_env?: unknown }).import_meta_env;
+  const runtimeEnv = injectedEnv !== null && typeof injectedEnv === "object"
+    ? injectedEnv as Record<string, string | undefined>
+    : undefined;
+  const headerLinks = [
+    { label: "Docs", href: runtimeEnv?.VITE_DOCS_URL || import.meta.env.VITE_DOCS_URL || "" },
+    { label: "Help", href: runtimeEnv?.VITE_HELP_URL || import.meta.env.VITE_HELP_URL || "" },
+  ].filter(({ href }) => href.trim() !== "");
 
   const initials = useMemo(() => {
     return auth.user?.name?.split(" ").map((n) => n[0]).join("") || "";
@@ -30,9 +32,9 @@ export default function AppHeader() {
       </div>
 
       <div className="flex items-center gap-1">
-        {HEADER_LINKS.map((link) => (
+        {headerLinks.map((link) => (
           <Button key={link.label} asChild variant="ghost" size="sm" className="text-gray-700">
-            <a href={link.href} onClick={(e) => e.preventDefault()}>
+            <a href={link.href} target="_blank" rel="noopener noreferrer">
               {link.label}
             </a>
           </Button>

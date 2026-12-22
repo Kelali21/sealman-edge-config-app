@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { Link, matchPath, useLocation } from "react-router-dom";
 import {
   ClockIcon,
   Cog6ToothIcon,
@@ -24,12 +24,14 @@ interface INavigation {
   href: string;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   end?: boolean;
+  activePath?: string;
   separatorBefore?: boolean;
   separatorAfter?: boolean;
 }
 
 export default function SideNavigation() {
   const [collapsed, setCollapsed] = useState(false);
+  const { pathname } = useLocation();
   const { hasPermission: hasAuthorizationReadPermission, isLoading: isAuthPermissionsLoading } = usePermissions({
     permissionKey: PERMISSION_KEYS.PLATFORM_AUTHORIZATION_READ,
   });
@@ -82,7 +84,7 @@ export default function SideNavigation() {
     }
 
     if (!isAuthPermissionsLoading && hasAuthorizationReadPermission) {
-      items.push({ name: "Authorization", href: "/authorization/teams", icon: ShieldCheckIcon });
+      items.push({ name: "Authorization", href: "/authorization/teams", activePath: "/authorization", icon: ShieldCheckIcon });
     }
 
     items.push({ name: "Monitoring", href: "/monitoring", icon: ClockIcon });
@@ -91,6 +93,7 @@ export default function SideNavigation() {
       items.push({
         name: "Platform Configuration",
         href: "/settings/devices",
+        activePath: "/settings",
         icon: Cog6ToothIcon,
         separatorBefore: true,
       });
@@ -137,20 +140,20 @@ export default function SideNavigation() {
         {navigation.map((item) => (
           <Fragment key={item.href}>
             {item.separatorBefore && <div className="my-2 border-t border-white/10" role="separator" />}
-            <NavLink
+            <Link
               to={item.href}
-              end={item.end}
               title={collapsed ? item.name : undefined}
               aria-label={item.name}
-              className={({ isActive }) =>
+              aria-current={matchPath({ path: item.activePath ?? item.href, end: item.end ?? false }, pathname) ? "page" : undefined}
+              className={
                 `flex items-center ${collapsed ? "justify-center" : "justify-start"} gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  matchPath({ path: item.activePath ?? item.href, end: item.end ?? false }, pathname) ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`
               }
             >
               <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
               {!collapsed && <span className="hidden truncate lg:inline">{item.name}</span>}
-            </NavLink>
+            </Link>
             {item.separatorAfter && <div className="my-2 border-t border-white/10" role="separator" />}
           </Fragment>
         ))}

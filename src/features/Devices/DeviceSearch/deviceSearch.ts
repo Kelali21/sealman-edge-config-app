@@ -33,11 +33,11 @@ export interface SearchParameter {
   fieldPicker?: "endpoint" | "service";
 }
 
-/** Device ID, one entry per metadata field (Country, City, ...), Endpoints and Services. The
- * "metadata" filter type still exists in the API but is not offered. */
+/** Device ID, any metadata, individual metadata fields, Endpoints and Services. */
 export function buildSearchParameters(fields: [string, { label: string }][]): SearchParameter[] {
   return [
     { id: "device_id", type: "device_id", label: "Device ID", exact: true },
+    { id: "metadata", type: "metadata", label: "Any metadata field", exact: false },
     ...fields.map(([key, field]): SearchParameter => ({
       id: `field:${key}`,
       type: "field",

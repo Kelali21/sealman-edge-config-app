@@ -150,7 +150,7 @@ describe("minimal extension credentials UI", () => {
     expect(screen.getByRole("link", { name: "Extensions" })).toHaveAttribute("href", "/extensions");
   });
 
-  it("lists metadata without credential controls for read-only users", async () => {
+  it("lists metadata with disabled credential controls for read-only users", async () => {
     mocks.grants = new Set(["extension.read"]);
     mocks.keys = [deviceKey({ label: "Current", description: "Field unit" }), deviceKey({ id: oldKeyId, revoked_at: revokedAt })];
     render(devicePage());
@@ -160,9 +160,9 @@ describe("minimal extension credentials UI", () => {
     expect(screen.getByRole("cell", { name: "Current" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Field unit" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Revoked" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Label (optional)")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Issue key" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Label (optional)")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Issue key" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Revoke" })).toBeDisabled();
   });
 
   it("issues, displays once, copies and revokes a device key with confirmation", async () => {

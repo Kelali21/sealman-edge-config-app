@@ -57,16 +57,20 @@ describe("FileFieldInput", () => {
     expect(screen.getByText("valid until 2099-01-01 · secret")).toBeInTheDocument();
   });
 
-  it("without write permission (disabled) it keeps only Download of a non-secret file", () => {
+  it("without write permission keeps changes disabled and allows non-secret downloads", () => {
     const { rerender } = render(
       <FileFieldInput definition={definition} fieldKey="crt" value={ref} owner={owner} disabled onChange={vi.fn()} />,
     );
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Download"]);
-    expect(screen.queryByTestId("file-input")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
+    expect(screen.getByTestId("file-input")).toBeDisabled();
     rerender(
       <FileFieldInput definition={secretDefinition} fieldKey="crt" value={ref} owner={owner} disabled onChange={vi.fn()} />,
     );
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
   });
 
   it("removes only after confirmation", async () => {

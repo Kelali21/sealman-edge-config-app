@@ -118,9 +118,9 @@ export default function DeviceDetail() {
                     element={
                       <DevicePanel
                         title="Applications"
-                        description="The deployment assigned to this device and the modules running on it. Select a module to configure it."
+                        description="The deployment assigned to this device and its modules. Select an IoT Edge module to configure it."
                       >
-                        <DeploymentInfo />
+                        <DeploymentInfo canEdit={canEdit} />
                         <ModuleList />
                       </DevicePanel>
                     }

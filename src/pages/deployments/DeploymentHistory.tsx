@@ -98,7 +98,7 @@ export default function DeploymentHistory() {
           {definitionsQuery.isError && <p className="text-xs text-muted-foreground">Deployment names could not be loaded; search and status filters are still available.</p>}
         </div>
         <Table>
-          <TableHeader><TableRow className="bg-muted/30"><TableHead>Device</TableHead><TableHead>Deployment</TableHead><TableHead>Execution / generation</TableHead><TableHead>Result</TableHead><TableHead>Event details</TableHead><TableHead className="whitespace-nowrap">Date &amp; time</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow className="bg-muted/30"><TableHead>Device</TableHead><TableHead>Deployment</TableHead><TableHead>Execution</TableHead><TableHead>Result</TableHead><TableHead>Event details</TableHead><TableHead className="whitespace-nowrap">Date &amp; time</TableHead></TableRow></TableHeader>
           <TableBody>
             {records.map((row) => {
               const status = row.state.toUpperCase();
@@ -116,7 +116,7 @@ export default function DeploymentHistory() {
                 <TableRow key={row.id}>
                   <TableCell><div className="font-mono text-xs font-semibold">{row.device_id}</div><div className="mt-1 text-xs text-muted-foreground">{String(row.metadata.customer ?? row.metadata.site ?? row.metadata.name ?? "—")} · {row.device_type}</div></TableCell>
                   <TableCell><div className="font-medium">{row.deployment_name}</div><div className="mt-1 text-xs text-muted-foreground">{row.deployment_type === "IOTEDGE" ? "IoT Edge" : "Compose"} · v{row.deployment_version}</div></TableCell>
-                  <TableCell><div className="font-mono text-xs text-blue-700">{row.run_id.slice(0, 8)}</div><div className="mt-1 text-xs text-muted-foreground">Generation {row.generation}</div></TableCell>
+                  <TableCell className="font-mono text-xs text-blue-700">{row.run_id.slice(0, 8)}</TableCell>
                   <TableCell><Badge variant="outline" className={statusClass[row.state.toUpperCase()] ?? statusClass.PENDING}>{statusLabel(row.state)}</Badge></TableCell>
                   <TableCell><div className="flex max-w-sm items-start gap-2 text-sm"><span className="mt-0.5 shrink-0">{isPending ? <CircleAlert className="h-4 w-4 text-slate-500" /> : <Clock3 className="h-4 w-4 text-blue-600" />}</span><span>{eventDetail}</span></div></TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(row.triggered_at)}</TableCell>

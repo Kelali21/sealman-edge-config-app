@@ -14,8 +14,8 @@ import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import { edgeConfigApi } from "@/api/edgeConfig/edgeConfigApi";
 import { getErrorMessage } from "@/lib/errors";
 
-type DeploymentType = "IOTEDGE" | "COMPOSE";
-type Deployment = {
+export type DeploymentType = "IOTEDGE" | "COMPOSE";
+export type Deployment = {
   id: number;
   name: string;
   deployment_type: DeploymentType;
@@ -37,7 +37,7 @@ type Module = {
   startup_order: number | null;
 };
 type RuntimeComponent = { image: string; env: KeyValues; create_options: Record<string, unknown> };
-type EdgeDefinition = {
+export type EdgeDefinition = {
   runtime: {
     edge_agent: RuntimeComponent;
     edge_hub: RuntimeComponent & { store_and_forward_ttl_secs: number };
@@ -58,7 +58,7 @@ type ComposeService = {
   depends_on: KeyValues;
 };
 type ComposeDefinition = { services: ComposeService[] };
-type DeploymentVersion = {
+export type DeploymentVersion = {
   id: number;
   version: number;
   content_hash: string;
@@ -625,16 +625,22 @@ export function DeploymentVersionEditor() {
   return <DeploymentVersionEditorForm key={id} id={id} deployment={deployment} versions={versionList} defaultImages={{ agent: runtime?.edge_agent.image ?? "", hub: runtime?.edge_hub.image ?? "" }} />;
 }
 
-function DeploymentVersionEditorForm({
+export function DeploymentVersionEditorForm({
   id,
   deployment,
   versions,
   defaultImages,
+  maintenanceDeviceId,
+  onMaintenanceSaved,
+  onMaintenanceCancel,
 }: {
   id: number;
   deployment: Deployment;
   versions: DeploymentVersion[];
   defaultImages: { agent: string; hub: string };
+  maintenanceDeviceId?: string;
+  onMaintenanceSaved?: () => void;
+  onMaintenanceCancel?: () => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -669,18 +675,35 @@ function DeploymentVersionEditorForm({
     return { ...current, [key]: true };
   }), []);
   const saveMutation = useMutation({
-    mutationFn: () => edgeConfigApi.createDeploymentVersion(id, {
-      change_note: changeNote.trim(),
-      definition: deployment.deployment_type === "IOTEDGE"
-        ? edgeDefinition
-        : composeDefinition,
-    }),
-    onSuccess: async (created: DeploymentVersion) => {
+    mutationFn: async (): Promise<{ version: number }> => {
+      const payload = {
+        change_note: changeNote.trim(),
+        definition: deployment.deployment_type === "IOTEDGE"
+          ? edgeDefinition
+          : composeDefinition,
+      };
+      if (maintenanceDeviceId) {
+        await edgeConfigApi.updateMaintenanceDeployment(maintenanceDeviceId, payload);
+        return { version: baseVersion?.version ?? 1 };
+      }
+      const created = await edgeConfigApi.createDeploymentVersion(id, payload);
+      return { version: created.version };
+    },
+    onSuccess: async ({ version }) => {
+      if (maintenanceDeviceId) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["maintenance-deployment", maintenanceDeviceId] }),
+          queryClient.invalidateQueries({ queryKey: ["device-deployments", maintenanceDeviceId] }),
+        ]);
+        toast.success(`Saved maintenance deployment ${deployment.name} v${version}`);
+        onMaintenanceSaved?.();
+        return;
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["deployment-definitions"] }),
         queryClient.invalidateQueries({ queryKey: ["deployment-versions", id] }),
       ]);
-      toast.success(`Saved ${deployment.name} v${created.version}`);
+      toast.success(`Saved ${deployment.name} v${version}`);
       navigate(`/deployments/management/${id}`);
     },
     onError: (error) => toast.error(`Could not save this deployment version: ${getErrorMessage(error)}`),
@@ -733,8 +756,17 @@ function DeploymentVersionEditorForm({
 
   return (
     <div className="space-y-6 p-1">
-      <Button variant="ghost" onClick={() => navigate(`/deployments/management/${id}`)}><ArrowLeft className="mr-2 h-4 w-4" />Back to versions</Button>
-      <PageTitle title={`${deployment.name}: new version (v${nextVersion})`} description={baseVersion ? `Starts as a copy of v${baseVersion.version}. Existing versions never change.` : "First version. Add modules or services and configure the deployment."} />
+      {maintenanceDeviceId ? (
+        <PageTitle
+          title={`${deployment.name}: maintenance deployment (v${baseVersion?.version ?? 1})`}
+          description="Edit the device-specific copy of its original automatic deployment."
+        />
+      ) : (
+        <>
+          <Button variant="ghost" onClick={() => navigate(`/deployments/management/${id}`)}><ArrowLeft className="mr-2 h-4 w-4" />Back to versions</Button>
+          <PageTitle title={`${deployment.name}: new version (v${nextVersion})`} description={baseVersion ? `Starts as a copy of v${baseVersion.version}. Existing versions never change.` : "First version. Add modules or services and configure the deployment."} />
+        </>
+      )}
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="space-y-5">
           {isEdge ? <>
@@ -748,15 +780,18 @@ function DeploymentVersionEditorForm({
           </> : <Section title={`Services (${composeDefinition.services.length})`} description="Configure Compose service images, environment, ports, volumes, networks, and dependencies." action={<Button variant="outline" size="sm" onClick={addService}><Plus className="mr-2 h-4 w-4" />Add service</Button>}>
             {composeDefinition.services.length ? <div className="space-y-3">{composeDefinition.services.map((service, index) => <ComposeServiceEditor key={index} service={service} index={index} onChange={(updated) => setComposeDefinition((current) => ({ ...current, services: current.services.map((item, i) => i === index ? updated : item) }))} onRemove={() => setComposeDefinition((current) => ({ ...current, services: current.services.filter((_, i) => i !== index) }))} />)}</div> : <p className="rounded-lg border border-dashed py-6 text-center text-sm text-muted-foreground">No services added yet.</p>}
           </Section>}
-          <Section title="Save version">
+          <Section title={maintenanceDeviceId ? "Save changes" : "Save version"}>
             <div className="space-y-2">
               <Label htmlFor="change-note">What changed? (required)</Label>
               <Input id="change-note" value={changeNote} onChange={(event) => setChangeNote(event.target.value)} placeholder="Add Telegraf module 1.3.0" maxLength={2000} />
             </div>
             {unchanged && <p className="text-xs text-amber-700">This version has no content changes from the current version and cannot be saved.</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(`/deployments/management/${id}`)}>Cancel</Button>
-              <Button disabled={!canSave} onClick={() => saveMutation.mutate()}><Save className="mr-2 h-4 w-4" />{saveMutation.isPending ? "Saving..." : `Save as v${nextVersion}`}</Button>
+              {maintenanceDeviceId && (
+                <Button variant="outline" onClick={onMaintenanceCancel}>Cancel</Button>
+              )}
+              {!maintenanceDeviceId && <Button variant="outline" onClick={() => navigate(`/deployments/management/${id}`)}>Cancel</Button>}
+              <Button disabled={!canSave} onClick={() => saveMutation.mutate()}><Save className="mr-2 h-4 w-4" />{saveMutation.isPending ? "Saving..." : maintenanceDeviceId ? "Save changes" : `Save as v${nextVersion}`}</Button>
             </div>
           </Section>
         </div>

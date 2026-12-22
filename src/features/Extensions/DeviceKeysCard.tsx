@@ -81,29 +81,27 @@ function DeviceKeysContent({ name, canManage }: { name: string; canManage: boole
           Only one key is active per device. Issuing another immediately revokes the previous key, which remains in the history below.
           Module ID is optional metadata, not an additional authentication restriction.
         </p>
-        {canManage && (
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="extension-device-id">Device ID</Label>
-              <Input id="extension-device-id" value={deviceId} maxLength={128} onChange={(event) => setDeviceId(event.target.value)} />
+              <Input id="extension-device-id" disabled={!canManage} value={deviceId} maxLength={128} onChange={(event) => setDeviceId(event.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="extension-module-id">Module ID (optional)</Label>
-              <Input id="extension-module-id" value={moduleId} maxLength={128} onChange={(event) => setModuleId(event.target.value)} />
+              <Input id="extension-module-id" disabled={!canManage} value={moduleId} maxLength={128} onChange={(event) => setModuleId(event.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="extension-key-label">Label (optional)</Label>
-              <Input id="extension-key-label" value={label} onChange={(event) => setLabel(event.target.value)} />
+              <Input id="extension-key-label" disabled={!canManage} value={label} onChange={(event) => setLabel(event.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="extension-key-description">Description (optional)</Label>
-              <Textarea id="extension-key-description" value={description} onChange={(event) => setDescription(event.target.value)} />
+              <Textarea id="extension-key-description" disabled={!canManage} value={description} onChange={(event) => setDescription(event.target.value)} />
             </div>
-            <Button type="button" disabled={busy || !deviceId.trim()} onClick={() => { void issueKey(); }}>
+            <Button type="button" disabled={!canManage || busy || !deviceId.trim()} onClick={() => { void issueKey(); }}>
               {issue.isPending ? "Issuing..." : "Issue key"}
             </Button>
           </div>
-        )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {keys.isError ? (
           <ErrorState title={isForbidden(keys.error) ? "Not permitted" : "Could not load device keys"} message={getErrorMessage(keys.error)} onRetry={() => { void keys.refetch(); }} />
@@ -121,7 +119,7 @@ function DeviceKeysContent({ name, canManage }: { name: string; canManage: boole
                   <TableCell>{key.revoked_at ? "Revoked" : "Active"}</TableCell>
                   <TableCell>{key.created_at ? new Date(key.created_at).toLocaleString() : "-"}</TableCell>
                   <TableCell>{key.revoked_at ? new Date(key.revoked_at).toLocaleString() : "-"}</TableCell>
-                  <TableCell>{canManage && !key.revoked_at && <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setRevokeTarget(key)}>Revoke</Button>}</TableCell>
+                  <TableCell>{!key.revoked_at && <Button type="button" variant="destructive" size="sm" disabled={!canManage || busy} onClick={() => setRevokeTarget(key)}>Revoke</Button>}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

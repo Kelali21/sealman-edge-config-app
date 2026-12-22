@@ -79,7 +79,7 @@ export default function FileFieldInput({ definition, fieldKey, value, owner, upl
           <span className="text-muted-foreground">Add the file after saving</span>
         )}
       </span>
-      {canEdit && addressed && (
+      {addressed && (
         <>
           <input
             ref={inputRef}
@@ -88,19 +88,20 @@ export default function FileFieldInput({ definition, fieldKey, value, owner, upl
             className="hidden"
             aria-label={`${label} file`}
             data-testid="file-input"
+            disabled={!canEdit}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               handleFile(file);
             }}
           />
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+          <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={() => inputRef.current?.click()}>
             {ref ? "Replace" : fallback ? "Use another file" : "Upload"}
           </Button>
         </>
       )}
-      {canEdit && applying && (ref || notAFile) && (
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onChange(null)}>
+      {applying && (ref || notAFile) && (
+        <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={() => onChange(null)}>
           {applying.default ? "Use the default" : "Clear"}
         </Button>
       )}
@@ -117,15 +118,15 @@ export default function FileFieldInput({ definition, fieldKey, value, owner, upl
           Download
         </Button>
       )}
-      {!applying && canEdit && addressed && (
+      {!applying && addressed && (
         <>
           {ref && (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setConfirmOpen(true)}>
+            <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={() => setConfirmOpen(true)}>
               Remove
             </Button>
           )}
           <ConfirmDeleteDialog
-            open={confirmOpen}
+            open={canEdit && confirmOpen}
             onOpenChange={setConfirmOpen}
             title={`Remove ${label}`}
             description={`This removes "${ref?.name ?? ""}" from the record. This cannot be undone.`}

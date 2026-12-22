@@ -13,6 +13,7 @@ import useDebouncedValue from "./useDebouncedValue";
 
 const groupItemClass =
   "mt-1 flex w-full items-center justify-between rounded-sm border border-blue-100 bg-blue-50/60 px-2 py-1.5 text-left text-sm font-medium text-blue-700 hover:bg-blue-100 focus-visible:bg-blue-100 focus-visible:outline-hidden";
+const DEVICE_FIELD_LIMIT = 10;
 
 /** "Add Filter": pick what to filter on, enter the value (with suggestions), and it becomes a chip. */
 export default function AddFilterPopover({ hasFilters }: { hasFilters: boolean }) {
@@ -26,7 +27,12 @@ export default function AddFilterPopover({ hasFilters }: { hasFilters: boolean }
   // The field picked for endpoints / services; `field` is undefined for "Any field".
   const [pickedField, setPickedField] = useState<{ field?: string; label: string } | null>(null);
   const [devicesOpen, setDevicesOpen] = useState(false);
+  const [deviceFieldSearch, setDeviceFieldSearch] = useState("");
   const deviceParameters = parameters.filter((item) => !item.fieldPicker);
+  const matchingDeviceParameters = deviceParameters.filter((item) =>
+    `${item.label} ${item.field ?? ""}`.toLowerCase().includes(deviceFieldSearch.trim().toLowerCase()),
+  );
+  const visibleDeviceParameters = deviceFieldSearch.trim() ? matchingDeviceParameters : matchingDeviceParameters.slice(0, DEVICE_FIELD_LIMIT);
   const pickerParameters = parameters.filter((item) => item.fieldPicker);
 
   const handleOpenChange = (next: boolean) => {
@@ -35,6 +41,7 @@ export default function AddFilterPopover({ hasFilters }: { hasFilters: boolean }
       setParameter(null);
       setPickedField(null);
       setDevicesOpen(false);
+      setDeviceFieldSearch("");
     }
   };
 
@@ -92,8 +99,16 @@ export default function AddFilterPopover({ hasFilters }: { hasFilters: boolean }
               </Button>
               <span className="text-sm font-medium">Devices</span>
             </div>
+            <Input
+              value={deviceFieldSearch}
+              placeholder="Find a field"
+              aria-label="Find a Devices field"
+              maxLength={MAX_SEARCH_VALUE_LENGTH}
+              onChange={(event) => setDeviceFieldSearch(event.target.value)}
+              className="mb-1"
+            />
             <div role="menu" aria-label="Devices" className="max-h-60 overflow-y-auto">
-              {deviceParameters.map((item) => (
+              {visibleDeviceParameters.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -105,6 +120,10 @@ export default function AddFilterPopover({ hasFilters }: { hasFilters: boolean }
                 </button>
               ))}
             </div>
+            {matchingDeviceParameters.length === 0 && <p className="px-2 text-xs text-muted-foreground">No matching fields.</p>}
+            {!deviceFieldSearch.trim() && deviceParameters.length > DEVICE_FIELD_LIMIT && (
+              <p className="px-2 text-xs text-muted-foreground">Showing the first {DEVICE_FIELD_LIMIT} fields - type to narrow down.</p>
+            )}
           </div>
         ) : (
           <div role="menu" aria-label="Filter by" className="max-h-72 overflow-y-auto p-1">

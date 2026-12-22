@@ -446,7 +446,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
               </div>
 
               <div className="col-span-4">
-                <Field label="Label *" info="The human-readable name shown to users in forms and device details. Enter a short descriptive label.">
+                <Field label="Label *" info="The human-readable name shown for this field in instance forms and details. It is separate from the key used to store the value.">
                   <input
                     type="text"
                     placeholder="Human readable label"
@@ -458,7 +458,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
               </div>
 
               <div className="col-span-2">
-                <Field label="Type" info="The data type accepted for this field; File is an uploaded certificate or key. Changing the type resets incompatible widget and validation settings.">
+                <Field label="Type" info="Choose the kind of value this field stores. The available input widget and validation settings depend on the type. Changing the type clears incompatible settings.">
                   <Select value={row.definition.type} onValueChange={(v) => handleTypeChange(row, v as FieldType)}>
                     <SelectTrigger className="h-8">
                       <SelectValue />
@@ -476,7 +476,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
               </div>
 
               {isScalar && <div className="col-span-2">
-                <Field label="Widget" info="Controls how users enter this value. Available widgets depend on the selected data type. Dropdown and radio widgets require options.">
+                <Field label="Widget" info="Controls how users enter this value. Available widgets depend on the selected data type. Select and radio widgets require at least one option.">
                   <Select
                     value={ui}
                     onValueChange={(v) =>
@@ -536,31 +536,29 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
 
               {isScalar && <label
                 className="flex items-center gap-2 text-xs font-medium text-muted-foreground whitespace-nowrap"
-                title="If off, an instance's value for this field can no longer be edited once it's been set"
               >
                 <Toggle
                   checked={row.definition.changeable !== false}
                   onChange={(val) => updateDefinition(row.id, { changeable: val })}
                 />
-                Changeable <FieldInfoTooltip text="When disabled, an instance's value cannot be edited after it has been set. This controls editability of the value, not whether the field appears." />
+                Changeable <FieldInfoTooltip text="When disabled, an instance's value cannot be edited after it has been set. This does not control whether the field appears in a list." />
               </label>}
 
               {showListVisibility && (
                 <label
                   className="flex items-center gap-2 text-xs font-medium text-muted-foreground whitespace-nowrap"
-                  title="If on, this field's value appears in the corresponding list or table"
                 >
                   <Toggle
                     checked={row.definition.show_in_list !== false}
                     onChange={(val) => updateDefinition(row.id, { show_in_list: val })}
                   />
-                  Show in list <FieldInfoTooltip text="When enabled, this endpoint field is shown as extra information beside the endpoint IP in the endpoints list." />
+                  Show in list <FieldInfoTooltip text="Controls whether this field is included as a column in the corresponding list of instances." />
                 </label>
               )}
 
               {roleOptions && isScalar && (
                 <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground whitespace-nowrap">
-                  Role <FieldInfoTooltip text="Maps this field to a built-in endpoint or service role. Only roles compatible with this field's data type can be selected." />
+                  Role <FieldInfoTooltip text="Associates this field with a built-in endpoint or service role. Available roles depend on the field type, and each role can be assigned to only one field." />
                   <select
                     aria-label={`Role of field ${trimmedKey}`}
                     value={row.role ?? ""}
@@ -615,7 +613,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
               )}
 
               {isScalar && <div className={showOptions ? "col-span-3" : "col-span-7"}>
-                <Field label="Default value" info="Used to initialize new values. Changing or clearing a default does not replace values already saved. It must match the field's type and validation rules.">
+                <Field label="Default value" info="Pre-fills this field for new records. Changing or clearing the default does not replace values already saved. The default must satisfy this field's type and validation rules.">
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <FieldValueInput
@@ -642,7 +640,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
             </div>
 
             {isList ? (
-              <Field label="Item fields" info="Each list item is an object with these scalar fields. The row ID is managed automatically.">
+              <Field label="Item fields" info="Define the scalar fields in each object in this list. The reserved id key cannot be added as an item field.">
                 <ListItemFieldsEditor
                   key={row.id}
                   definition={row.definition}
@@ -652,7 +650,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
               </Field>
             ) : isScalar && <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground whitespace-nowrap">
               <Toggle checked={showValidation} onChange={() => toggleValidationVisibility(row.id)} />
-              Validation options <FieldInfoTooltip text="Optional constraints checked when users enter a value. The available constraints depend on the field's data type." />
+              Validation options <FieldInfoTooltip text="Optional rules that restrict which values are accepted. Available rules depend on the field's data type; requiredness is controlled separately." />
             </label>}
 
             {isScalar && showValidation && (
@@ -660,7 +658,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
                 {row.definition.type === "string" && (
                   <div className="grid grid-cols-12 gap-3">
                     <div className="col-span-6">
-                      <Field label="Pattern (regex, must fully match)" info="A regular expression the entire text value must match. Enter a valid JavaScript-compatible regular expression, for example ^[A-Z]{2}\d{4}$.">
+                      <Field label="Pattern (regex, must fully match)" info="A regular expression that the entire text value must match. Enter a valid pattern, for example ^[A-Z]{2}\d{4}$.">
                         <input
                           type="text"
                           placeholder="e.g. ^[A-Z]{2}\d{4}$"
@@ -726,7 +724,7 @@ export default function FieldsEditor({ rows, onChange, duplicateKeys, showListVi
                       </Field>
                     </div>
                     <div className="col-span-2">
-                      <Field label="Multiple of" info="Requires numeric values to be divisible by this number. Enter a positive numeric increment.">
+                      <Field label="Multiple of" info="Requires values to be evenly divisible by this number. Zero is not a usable divisor.">
                         <input
                           type="number"
                           min={0}

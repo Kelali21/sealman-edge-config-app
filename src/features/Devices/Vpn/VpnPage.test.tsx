@@ -9,24 +9,32 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   endpointTypes: [] as { type_id: string; mapping: Record<string, string> }[],
   smartEmsAuthenticated: true,
+  deviceSemsStatus: undefined as string | undefined,
   networkScanEnabled: true as boolean | undefined,
   vpnConnected: false,
   vpnLoading: false,
   vpnError: false,
+  certificateLoading: false,
+  certificateError: false,
+  hasCertificate: true,
+  download: vi.fn(),
 }));
 vi.mock("@/auth", () => ({ useAuth: () => ({ isAuthenticated: true, user: { sub: mocks.user } }) }));
 vi.mock("@/generated/edge-administration/api", () => ({ client: { GET: mocks.get } }));
+vi.mock("@/generated/edge-administration/hooks/devices/useGetDevice", () => ({ default: () => ({ data: mocks.deviceSemsStatus === undefined ? undefined : { connectionStatus: { sems: mocks.deviceSemsStatus } } }) }));
 vi.mock("@/features/PlatformFunctions/platformFunctionsApi", () => ({ useNetworkScanEnabled: () => mocks.networkScanEnabled }));
 vi.mock("@/generated/edge-administration/hooks/endpoint_types/useGetEndpointTypes", () => ({ default: () => ({ data: mocks.endpointTypes }) }));
 vi.mock("@/features/Devices/Network/smart_ems/services/smartems/hooks", () => ({
   useGetUserVpnConnectionStatus: () => ({ user: { vpnConnected: mocks.vpnConnected }, isLoading: mocks.vpnLoading, isError: mocks.vpnError }),
   useIsUserAuthenticated: () => ({ isAuthenticated: mocks.smartEmsAuthenticated, isLoading: false }),
+  useListUserCertificate: () => ({ data: mocks.hasCertificate ? { useableCertificates: [{ certificate: { hasCertificate: true, certificateType: { certificateCategory: "technicianVpn" }, certificateValidTo: "2100-01-01T00:00:00Z" } }] } : { useableCertificates: [] }, isLoading: mocks.certificateLoading, isError: mocks.certificateError }),
   useGetVpnContainerClientBySerialNumber: () => ({ vpnContainerClient: { endpointDevices: [], virtualSubnetCidr: 26 } }),
   useGetVpnContainerClientByName: () => ({ vpnContainerClient: undefined }),
   getVpnEndpointCapacity: (cidr?: number) => cidr ? 2 ** (32 - cidr) - 1 : undefined,
 }));
 vi.mock("@/features/Devices/Network/smart_ems/layouts/Authorization", () => ({ Authorization: () => <div>Prerequisite 1: SMART EMS Authorization</div> }));
 vi.mock("@/features/Devices/Network/smart_ems/components/session/SessionTimer", () => ({ SessionTimer: () => <span data-testid="session-timer">13 min</span> }));
+vi.mock("@/features/Devices/Network/smart_ems/components/config/DownloadCertificate", () => ({ DownloadOpenVPNConfiguration: () => <button onClick={mocks.download}>Download OpenVPN configuration</button> }));
 vi.mock("./VpnBulkAction", () => ({ VpnBulkAction: ({ deviceId }: { deviceId: string }) => <span>Bulk VPN: {deviceId}</span> }));
 vi.mock("./GatewayVpnShortcut", () => ({ GatewayVpnShortcut: ({ deviceId, tableCells }: { deviceId: string; tableCells?: boolean }) => tableCells
   ? <><td>Not connected</td><td>—</td><td><span>Gateway shortcut: {deviceId}</span></td></>
@@ -45,16 +53,22 @@ describe("VPN endpoint access", () => {
     mocks.user = "user-a";
     mocks.endpointTypes = [];
     mocks.smartEmsAuthenticated = true;
+    mocks.deviceSemsStatus = undefined;
     mocks.networkScanEnabled = true;
     mocks.vpnConnected = false;
     mocks.vpnLoading = false;
     mocks.vpnError = false;
+    mocks.certificateLoading = false;
+    mocks.certificateError = false;
+    mocks.hasCertificate = true;
+    mocks.download.mockReset();
     mocks.get.mockReset().mockResolvedValue({ data: { endpoints: [{ ip: "10.0.0.1", status: "online", source: "configured", endpoint_id: "one" }] } });
     client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   });
   afterEach(() => { client.clear(); vi.useRealTimers(); });
 
   it("hides stale endpoints on 403 without hiding gateway controls or retrying automatically", async () => {
+    mocks.deviceSemsStatus = "Connected";
     render(tree());
     await flush();
     expect(screen.getByText("10.0.0.1")).toBeInTheDocument();
@@ -65,6 +79,7 @@ describe("VPN endpoint access", () => {
     await flush();
     expect(screen.getByText("Not permitted")).toBeInTheDocument();
     expect(screen.queryByText("10.0.0.1")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("edge-gateway-row")).getByText("Online")).toBeInTheDocument();
     expect(screen.getByText("Connect computer to SEMS VPN")).toBeVisible();
     expect(screen.getByText("Prerequisite 1: SMART EMS Authorization")).toBeInTheDocument();
     const calls = mocks.get.mock.calls.length;
@@ -93,13 +108,38 @@ describe("VPN endpoint access", () => {
     expect(screen.getByText("Connect computer to SEMS VPN")).toBeInTheDocument();
   });
 
-  it("keeps the computer VPN panel read-only and removes redundant View buttons", async () => {
+  it("offers the existing configuration download when the computer VPN is disconnected", async () => {
     render(tree());
     await flush();
     expect(screen.getByText("Connect computer to SEMS VPN")).toBeVisible();
-    expect(within(screen.getByTestId("gateway-panel")).queryByRole("button")).not.toBeInTheDocument();
+    const downloadButton = within(screen.getByTestId("gateway-panel")).getByRole("button", { name: "Download OpenVPN configuration" });
+    expect(downloadButton.parentElement).toHaveClass("justify-end");
+    fireEvent.click(downloadButton);
+    expect(mocks.download).toHaveBeenCalledOnce();
     expect(screen.getByTestId("vpn-shortcut-10.0.0.1")).toHaveAttribute("data-row-details", "true");
     expect(screen.queryByRole("button", { name: /View/ })).not.toBeInTheDocument();
+  });
+
+  it("disables the configuration download when there is no valid technician certificate", async () => {
+    mocks.hasCertificate = false;
+    render(tree());
+    await flush();
+
+    const panel = screen.getByTestId("gateway-panel");
+    const downloadButton = within(panel).getByRole("button", { name: "Download OpenVPN configuration" });
+    expect(downloadButton).toBeDisabled();
+    expect(downloadButton.parentElement).toHaveClass("justify-end");
+    expect(within(panel).getByText(/valid technician certificate/)).toBeInTheDocument();
+  });
+
+  it("disables the configuration download if the certificate check fails", async () => {
+    mocks.certificateError = true;
+    render(tree());
+    await flush();
+
+    const panel = screen.getByTestId("gateway-panel");
+    expect(within(panel).getByRole("button", { name: "Download OpenVPN configuration" })).toBeDisabled();
+    expect(within(panel).getByText("Could not check the VPN certificate.")).toBeInTheDocument();
   });
 
   it("shows the user's computer VPN status without a session timer or gateway dependency", async () => {
@@ -107,13 +147,16 @@ describe("VPN endpoint access", () => {
     await flush();
     const panel = screen.getByTestId("gateway-panel");
     expect(within(panel).getByTestId("vpn-prerequisite-diagram").querySelectorAll("svg")).toHaveLength(3);
-    expect(within(panel).getByRole("status")).toHaveTextContent("Your computer is not connected.");
+    expect(within(panel).getByRole("status")).toHaveTextContent("Your computer is not connected to the SEMS VPN. Connect using your OpenVPN client to access the gateway and endpoints. If needed, download and import your configuration first.");
+    expect(within(panel).getByRole("button", { name: "Download OpenVPN configuration" })).toBeInTheDocument();
     mocks.vpnConnected = true;
     rerender(tree());
     expect(within(panel).getByRole("status")).toHaveTextContent("Your computer is connected.");
+    expect(within(panel).queryByRole("button", { name: "Download OpenVPN configuration" })).not.toBeInTheDocument();
     mocks.vpnError = true;
     rerender(tree());
     expect(within(panel).getByRole("status")).toHaveTextContent("Connection status unavailable.");
+    expect(within(panel).queryByRole("button", { name: "Download OpenVPN configuration" })).not.toBeInTheDocument();
     mocks.vpnError = false;
     mocks.vpnLoading = true;
     rerender(tree());
@@ -184,15 +227,21 @@ describe("VPN endpoint access", () => {
     expect(within(screen.getAllByRole("row").find((row) => row.textContent?.includes("device-a:offline"))!).getByRole("button", { name: "Connect 10.0.0.1" })).toBeEnabled();
   });
 
-  it.each(["online", "offline"] as const)("shows the scanned Edge Gateway %s status in the Device table", async (status) => {
+  it.each([
+    { sems: "Connected", scannedStatus: "offline", expected: "Online" },
+    { sems: "Disconnected", scannedStatus: "online", expected: "Offline" },
+    { sems: "Unknown", scannedStatus: "online", expected: "Unknown" },
+    { sems: undefined, scannedStatus: "online", expected: "Unknown" },
+  ])("uses SEMS status $sems for the Device table", async ({ sems, scannedStatus, expected }) => {
+    mocks.deviceSemsStatus = sems;
     mocks.get.mockResolvedValue({ data: { endpoints: [
-      { ip: "192.168.0.185", type_label: "Edge Gateway", status, source: "configured", endpoint_id: "edge-gateway" },
+      { ip: "192.168.0.185", type_label: "Edge Gateway", status: scannedStatus, source: "configured", endpoint_id: "edge-gateway" },
     ] } });
     render(tree());
     await flush();
 
     const gateway = screen.getByTestId("edge-gateway-row");
-    expect(within(gateway).getByText(status === "online" ? "Online" : "Offline")).toBeInTheDocument();
+    expect(within(gateway).getByText(expected)).toBeInTheDocument();
   });
 
   it("shows text-only Online/Offline labels in the online-status column", async () => {

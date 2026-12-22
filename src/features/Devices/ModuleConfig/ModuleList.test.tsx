@@ -115,4 +115,24 @@ describe("Applications config-status denials", () => {
     fireEvent.click(screen.getByRole("cell", { name: "$edgeAgent" }).closest("tr")!);
     expect(mocks.navigate).toHaveBeenLastCalledWith("/devices/device-a/applications/%24edgeAgent");
   });
+
+  it("separates compose applications and offers editing only for IoT Edge", async () => {
+    mocks.getModules.mockResolvedValue([
+      { moduleId: "edge", moduleName: "Edge app", moduleType: "iotedge", deploymentType: "base" },
+      { moduleId: "compose", moduleName: "Compose app", moduleType: "compose", deploymentType: "sems" },
+    ]);
+    render(tree());
+    await flush();
+    expect(screen.getByText("Edge app")).toBeInTheDocument();
+    expect(screen.queryByText("Compose app")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Edge app" }));
+    expect(mocks.navigate).toHaveBeenCalledOnce();
+    expect(mocks.navigate).toHaveBeenCalledWith("/devices/device-a/applications/edge");
+    fireEvent.click(screen.getByRole("tab", { name: "SEMS" }));
+    expect(screen.queryByText("Edge app")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Module Name", "Stack", "Type", "Version"]);
+    fireEvent.click(screen.getByText("Compose app").closest("tr")!);
+    expect(mocks.navigate).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+  });
 });

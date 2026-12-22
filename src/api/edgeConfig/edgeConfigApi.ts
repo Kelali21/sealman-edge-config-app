@@ -74,8 +74,8 @@ const getDeviceMaintenanceMode = async (deviceId: string) => {
 }
 
 const setDeviceMaintenanceMode = async (deviceId: string, maintenance_mode: boolean) => {
-  const { data } = await edgeConfigApiInstance.patch(
-    `/devices/${encodeURIComponent(deviceId)}/maintenance-mode`,
+  const { data } = await edgeConfigApiInstance.post(
+    `/deployment-management/devices/${encodeURIComponent(deviceId)}/maintenance-mode`,
     { maintenance_mode },
   );
   return data;
@@ -299,6 +299,32 @@ const createDeviceDeploymentRun = async (deviceId: string, payload: {
   idempotency_key: string;
 }) => {
   const { data } = await edgeConfigApiInstance.post(`/deployment-management/devices/${encodeURIComponent(deviceId)}/executions`, payload);
+  return data;
+}
+
+const createMaintenanceDeviceDeploymentRun = async (deviceId: string, payload: {
+  deployment_version_id: number;
+  idempotency_key: string;
+}) => {
+  const { data } = await edgeConfigApiInstance.post(`/deployment-management/devices/${encodeURIComponent(deviceId)}/maintenance-executions`, payload);
+  return data;
+}
+
+const ensureMaintenanceDeployment = async (deviceId: string) => {
+  const { data } = await edgeConfigApiInstance.post(
+    `/deployment-management/devices/${encodeURIComponent(deviceId)}/maintenance-deployment`,
+  );
+  return data;
+}
+
+const updateMaintenanceDeployment = async (deviceId: string, payload: {
+  change_note: string;
+  definition: object;
+}) => {
+  const { data } = await edgeConfigApiInstance.put(
+    `/deployment-management/devices/${encodeURIComponent(deviceId)}/maintenance-deployment`,
+    payload,
+  );
   return data;
 }
 
@@ -667,6 +693,9 @@ export const edgeConfigApi = {
   createDeploymentRun,
   getDeviceDeployments,
   createDeviceDeploymentRun,
+  createMaintenanceDeviceDeploymentRun,
+  ensureMaintenanceDeployment,
+  updateMaintenanceDeployment,
   getDeploymentRuns,
   getDeploymentRun,
   retryDeploymentDispatch,

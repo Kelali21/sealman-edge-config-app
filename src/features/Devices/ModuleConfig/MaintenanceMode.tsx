@@ -1,9 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Info, MoreVertical } from "lucide-react";
 import { toast } from "react-toastify";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { edgeConfigApi } from "@/api/edgeConfig/edgeConfigApi";
 
 type MaintenanceModeResponse = {
@@ -22,9 +30,11 @@ type MaintenanceModeResponse = {
 export default function MaintenanceMode({
   deviceId,
   canEdit,
+  presentation = "menu",
 }: {
   deviceId: string;
   canEdit: boolean;
+  presentation?: "menu" | "detail";
 }) {
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -61,51 +71,98 @@ export default function MaintenanceMode({
   const nextMode = !mode?.maintenance_mode;
   const isOn = Boolean(mode?.maintenance_mode);
   const actionDisabled = !canEdit || modeQuery.isLoading || modeQuery.isError || updateMutation.isPending;
+  const actionLabel = `Set maintenance mode ${isOn ? "OFF" : "ON"}`;
+  const featureExplanation = "When enabled, this device will not receive automatic deployments. It can still receive single-device deployments initiated from the Maintenance Mode page.";
+  const pageLink = `/deployments/maintenance-mode/${encodeURIComponent(deviceId)}`;
 
   return (
-    <section className={isOn ? "mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-yellow-200 bg-yellow-50/70 p-4" : "mb-3 flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground"}>
-      {isOn ? (
-        <>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-yellow-950">Maintenance mode</h2>
-              <Badge className="border-yellow-300 bg-yellow-100 text-yellow-900">On</Badge>
+    <div className={cn(
+      "flex items-center gap-2",
+      presentation === "detail" && "flex-nowrap",
+    )}>
+      <TooltipProvider>
+        {presentation === "detail" ? (
+          <>
+            <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
+              Maintenance mode
+              <span className="px-2 text-slate-400">·</span>
+              <span className={isOn ? "text-amber-700" : "text-slate-500"}>
+                {modeQuery.isLoading ? "…" : isOn ? "ON" : "OFF"}
+              </span>
+              <span className="px-2 text-slate-400">·</span>
+              <Link
+                to={`/devices/${encodeURIComponent(deviceId)}/applications`}
+                className="text-inherit hover:underline"
+              >
+                {deviceId}
+              </Link>
+            </h1>
+            <div className="flex shrink-0 items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Maintenance mode information"
+                    className="rounded-full p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {featureExplanation}
+                </TooltipContent>
+              </Tooltip>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200"
+                disabled={actionDisabled}
+                onClick={() => setConfirmOpen(true)}
+              >
+                {updateMutation.isPending ? "Saving..." : actionLabel}
+              </Button>
             </div>
-            <p className="mt-1 text-sm text-yellow-900/80">
-              Target rules will mark this device as skipped while maintenance mode is on. Running applications are not stopped.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="border-yellow-400 bg-yellow-100 text-yellow-950 hover:bg-yellow-200"
-            disabled={actionDisabled}
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Wrench className="mr-2 h-4 w-4" />
-            {updateMutation.isPending ? "Saving..." : "Turn maintenance mode off"}
-          </Button>
-        </>
-      ) : (
-        <>
-          <Wrench className="h-3.5 w-3.5" />
-          <span title="Enable this to skip the device in future target-rule deployments. Running applications are not stopped.">
-            Maintenance mode off
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            disabled={actionDisabled}
-            onClick={() => setConfirmOpen(true)}
-          >
-            {updateMutation.isPending ? "Saving..." : "Set"}
-          </Button>
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            {isOn && (
+              <span className="text-xs font-medium text-amber-700">
+                Maintenance mode ON
+              </span>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Device maintenance actions"
+                  disabled={modeQuery.isLoading || modeQuery.isError}
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuItem
+                  disabled={actionDisabled}
+                  onSelect={() => setConfirmOpen(true)}
+                >
+                  {updateMutation.isPending ? "Saving..." : actionLabel}
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to={pageLink}>Go to maintenance mode page</Link>
+                </DropdownMenuItem>
+                <div className="px-2 py-2 text-xs leading-relaxed text-muted-foreground">
+                  {featureExplanation}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </TooltipProvider>
       {modeQuery.isError && (
-        <p role="alert" className="w-full text-sm text-destructive">
+        <p role="alert" className="text-xs font-normal normal-case text-destructive">
           Could not load this device's maintenance mode.
         </p>
       )}
@@ -116,10 +173,10 @@ export default function MaintenanceMode({
             <DialogTitle>
               {nextMode ? "Set maintenance mode?" : "Turn maintenance mode off?"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className={nextMode ? undefined : "text-amber-800"}>
               {nextMode
-                ? `Enable maintenance mode for device ${deviceId}? It will be shown as skipped in matching target rules and excluded from new deployment execution snapshots. Existing applications will keep running.`
-                : `Disable maintenance mode for device ${deviceId}? Matching target rules may include it in future deployment executions.`}
+                ? `Enable maintenance mode for device ${deviceId}? It will not receive automatic deployments, but can still receive single-device deployments initiated from the Maintenance Mode page.`
+                : "Turning maintenance mode OFF will schedule the original automatic deployment on the device (the previously running)."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -142,6 +199,6 @@ export default function MaintenanceMode({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </div>
   );
 }

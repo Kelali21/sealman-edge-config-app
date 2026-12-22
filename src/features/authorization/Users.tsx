@@ -138,18 +138,16 @@ export default function Users() {
                   </TooltipTrigger>
                   <TooltipContent>View Details</TooltipContent>
                 </Tooltip>
-                {canWrite && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button type="button" variant="outline" size="icon" onClick={() => handleManageTeams(user)} aria-label={`Manage teams for ${user.preferred_username}`}><UserGroupIcon /></Button>
+                    <Button type="button" variant="outline" size="icon" disabled={!canWrite} onClick={() => handleManageTeams(user)} aria-label={`Manage teams for ${user.preferred_username}`}><UserGroupIcon /></Button>
                   </TooltipTrigger>
                   <TooltipContent>Manage Teams</TooltipContent>
                 </Tooltip>
-                )}
-                {canManageAdmins && user.id !== currentUser?.id && (user.admin_granted || !user.is_admin) && (
+                {user.id !== currentUser?.id && (user.admin_granted || !user.is_admin) && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setAdminTarget(user)} aria-label={`${user.admin_granted ? "Revoke administrator from" : "Make administrator"} ${user.preferred_username}`}>
+                    <Button type="button" variant="outline" size="icon" disabled={!canManageAdmins} onClick={() => setAdminTarget(user)} aria-label={`${user.admin_granted ? "Revoke administrator from" : "Make administrator"} ${user.preferred_username}`}>
                       {user.admin_granted ? <ShieldExclamationIcon /> : <ShieldCheckIcon />}
                     </Button>
                   </TooltipTrigger>

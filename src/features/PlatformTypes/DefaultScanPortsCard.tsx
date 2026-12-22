@@ -47,7 +47,7 @@ export default function DefaultScanPortsCard({ canEdit = true }: { canEdit?: boo
   return (
     <div className="bg-card border rounded-lg p-4 space-y-4">
       <div>
-        <h3 className="text-lg font-semibold">Default Scan Ports</h3>
+        <h3 className="text-lg font-semibold">Network Scan</h3>
         <p className="text-sm text-muted-foreground mt-1">
           Ports scanned automatically on every device, at minimum - on top of whichever ports its own configured
           services use. New service types with a default port are added here automatically.

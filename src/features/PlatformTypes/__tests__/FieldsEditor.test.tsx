@@ -183,6 +183,20 @@ describe("FieldsEditor list visibility", () => {
       }),
     ]);
   });
+
+  it("keeps toggle explanations on the info buttons instead of native hover titles", () => {
+    render(
+      <FieldsEditor
+        rows={rowsFromFields({ serial: stringField("Serial") })}
+        onChange={() => {}}
+        showListVisibility
+      />,
+    );
+
+    expect(screen.getByText("Changeable").closest("label")).not.toHaveAttribute("title");
+    expect(screen.getByText("Show in list").closest("label")).not.toHaveAttribute("title");
+    expect(screen.getAllByRole("button", { name: "Field information" })).toHaveLength(10);
+  });
 });
 
 describe("FieldsEditor file type", () => {

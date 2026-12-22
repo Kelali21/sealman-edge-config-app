@@ -1,10 +1,12 @@
 import { useNavigate, useParams } from "react-router-dom";
-import { CubeIcon } from "@heroicons/react/24/outline";
+import { useState } from "react";
+import { CubeIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
 import { Heading } from "@/components/Typography/Heading";
 import { ErrorState, LoadingState } from "@/components/ui/page-state";
 import { getErrorMessage, isForbidden } from "@/lib/errors";
 import { useAuth } from "@/auth";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import {
   ConfigStatusBadge,
   ConfigSyncBadge,
@@ -27,6 +29,7 @@ export default function ModuleList() {
 
 function ModuleListContent({ deviceId, identity }: { deviceId?: string; identity: string }) {
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<"iotedge" | "sems">("iotedge");
   const { modulesQuery, statusQuery } = useModuleData(deviceId, identity);
   const { error: modulesError, refetch: refetchModules } = modulesQuery;
   const { isPending, isError, data: moduleData, error: statusError, refetch } = statusQuery;
@@ -37,27 +40,34 @@ function ModuleListContent({ deviceId, identity }: { deviceId?: string; identity
 
   const open = (moduleId: string) => navigate(modulePath(deviceId ?? "", moduleId));
 
-  const moduleRows = moduleData.map((module) => (
+  const moduleRows = moduleData.filter((module) => activeTab === "sems" ? module.moduleType === "compose" : module.moduleType !== "compose").map((module) => (
     <TableRow
-      className="cursor-pointer"
+      className={activeTab === "iotedge" ? "cursor-pointer" : undefined}
       key={module.moduleId}
-      tabIndex={0}
-      onClick={() => open(module.moduleId)}
+      tabIndex={activeTab === "iotedge" ? 0 : undefined}
+      onClick={activeTab === "iotedge" ? () => open(module.moduleId) : undefined}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
+        if (activeTab === "iotedge" && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           open(module.moduleId);
         }
       }}
     >
-      <TableCell><ConnectionBadge module={module} /></TableCell>
-      <TableCell><ModuleStatusBadge module={module} /></TableCell>
-      <TableCell><ConfigSyncBadge module={module} /></TableCell>
-      <TableCell><ConfigStatusBadge module={module} /></TableCell>
+      {activeTab === "iotedge" && <>
+        <TableCell><ConnectionBadge module={module} /></TableCell>
+        <TableCell><ModuleStatusBadge module={module} /></TableCell>
+        <TableCell><ConfigSyncBadge module={module} /></TableCell>
+        <TableCell><ConfigStatusBadge module={module} /></TableCell>
+      </>}
       <TableCell className="font-medium">{module.moduleName}</TableCell>
       <TableCell><StackBadge module={module} /></TableCell>
       <TableCell><TypeBadge module={module} /></TableCell>
       <TableCell>{module.version}</TableCell>
+      {activeTab === "iotedge" && <TableCell>
+        <Button type="button" variant="outline" size="sm" aria-label={`Edit ${module.moduleName}`} onClick={(event) => { event.stopPropagation(); open(module.moduleId); }}>
+          <PencilSquareIcon /> Edit
+        </Button>
+      </TableCell>}
     </TableRow>
   ));
 
@@ -67,21 +77,28 @@ function ModuleListContent({ deviceId, identity }: { deviceId?: string; identity
         <CubeIcon />
         Modules
       </Heading>
+      <div role="tablist" aria-label="Application deployment types" className="flex flex-wrap gap-1">
+        <button type="button" role="tab" aria-selected={activeTab === "iotedge"} onClick={() => setActiveTab("iotedge")} className={`rounded-md px-3 py-2 text-sm font-medium ${activeTab === "iotedge" ? "bg-blue-100 text-blue-700" : "text-muted-foreground hover:bg-muted"}`}>IoT Edge</button>
+        <button type="button" role="tab" aria-selected={activeTab === "sems"} onClick={() => setActiveTab("sems")} className={`rounded-md px-3 py-2 text-sm font-medium ${activeTab === "sems" ? "bg-blue-100 text-blue-700" : "text-muted-foreground hover:bg-muted"}`}>SEMS</button>
+      </div>
       <div className="overflow-hidden rounded-lg border bg-background">
         <Table>
           <TableHeader className="bg-slate-50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className={HEAD_CLASS}>API</TableHead>
-              <TableHead className={HEAD_CLASS}>Module Status</TableHead>
-              <TableHead className={HEAD_CLASS}>Config Sync</TableHead>
-              <TableHead className={HEAD_CLASS}>Config Status</TableHead>
+              {activeTab === "iotedge" && <>
+                <TableHead className={HEAD_CLASS}>API</TableHead>
+                <TableHead className={HEAD_CLASS}>Module Status</TableHead>
+                <TableHead className={HEAD_CLASS}>Config Sync</TableHead>
+                <TableHead className={HEAD_CLASS}>Config Status</TableHead>
+              </>}
               <TableHead className={HEAD_CLASS}>Module Name</TableHead>
               <TableHead className={HEAD_CLASS}>Stack</TableHead>
               <TableHead className={HEAD_CLASS}>Type</TableHead>
               <TableHead className={HEAD_CLASS}>Version</TableHead>
+              {activeTab === "iotedge" && <TableHead className={HEAD_CLASS}>Action</TableHead>}
             </TableRow>
           </TableHeader>
-          <TableBody>{moduleRows}</TableBody>
+          <TableBody>{moduleRows.length ? moduleRows : <TableRow><TableCell colSpan={activeTab === "iotedge" ? 9 : 4} className="text-center text-muted-foreground">No modules found.</TableCell></TableRow>}</TableBody>
         </Table>
       </div>
     </div>

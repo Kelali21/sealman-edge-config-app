@@ -26,32 +26,31 @@ describe("device management permissions", () => {
     mocks.deleteDevice.mockReset().mockResolvedValue(undefined);
   });
 
-  it.each([false, true])("only shows Add Device when create is granted: %s", (hasPermission) => {
+  it.each([false, true])("enables Add Device only when create is granted: %s", (hasPermission) => {
     render(<DeviceManageDialog canCreate={hasPermission} />);
 
     expect(usePermissions).not.toHaveBeenCalled();
-    const button = screen.queryByRole("button", { name: "Add Device" });
-    if (hasPermission) expect(button).toBeInTheDocument();
-    else expect(button).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Add Device" });
+    expect(button).toBeInTheDocument();
+    expect(button.hasAttribute("disabled")).toBe(!hasPermission);
   });
 
-  it.each([false, true])("only shows delete when the device capability allows it: %s", (canDelete) => {
+  it.each([false, true])("enables delete only when the device capability allows it: %s", (canDelete) => {
     render(<DeleteDeviceButton deviceId="device-123" canDelete={canDelete} onDelete={vi.fn()} />);
 
     expect(usePermissions).not.toHaveBeenCalled();
-    const button = screen.queryByRole("button", { name: "Delete device device-123" });
-    if (canDelete) expect(button).toBeInTheDocument();
-    else expect(button).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Delete device device-123" });
+    expect(button.hasAttribute("disabled")).toBe(!canDelete);
   });
 
-  it("hides both actions while permissions are loading or unavailable", () => {
+  it("disables both actions while permissions are loading or unavailable", () => {
     vi.mocked(usePermissions).mockReturnValue({ hasPermission: false, isLoading: true });
     const { rerender } = render(<><DeviceManageDialog canCreate={false} /><DeleteDeviceButton deviceId="device-123" canDelete={false} onDelete={vi.fn()} /></>);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").every((button) => button.hasAttribute("disabled"))).toBe(true);
 
     vi.mocked(usePermissions).mockReturnValue({ hasPermission: false, isError: true });
     rerender(<><DeviceManageDialog canCreate={false} /><DeleteDeviceButton deviceId="device-123" canDelete={false} onDelete={vi.fn()} /></>);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").every((button) => button.hasAttribute("disabled"))).toBe(true);
   });
 
   it("refreshes management permissions after deleting a device", async () => {

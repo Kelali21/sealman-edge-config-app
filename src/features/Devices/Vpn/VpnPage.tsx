@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Monitor, Router, Server, ShieldCheck } from "lucide-react";
 import { WaterLoader } from "@/components/ui/water-loader";
+import { Button } from "@/components/ui/button";
 import { client } from "@/generated/edge-administration/api";
+import useGetDevice from "@/generated/edge-administration/hooks/devices/useGetDevice";
 import useGetEndpointTypes from "@/generated/edge-administration/hooks/endpoint_types/useGetEndpointTypes";
 import type { MappedEndpoint } from "@/generated/edge-administration/hooks/network/usePostNetworkOverview";
 import { endpointTitle, roleFieldKey } from "@/features/Devices/Network/layouts/overview/endpointDisplay";
@@ -10,7 +12,9 @@ import { UserComputer } from "@/features/Devices/Network/smart_ems/components/vp
 import { SmartEMSVPN } from "@/features/Devices/Network/smart_ems/components/vpn/topology/icons/SmartEMSVPN";
 import { Connected } from "@/features/Devices/Network/smart_ems/components/vpn/topology/icons/Connected";
 import { SessionTimer } from "@/features/Devices/Network/smart_ems/components/session/SessionTimer";
-import { getVpnEndpointCapacity, useGetUserVpnConnectionStatus, useGetVpnContainerClientByName, useGetVpnContainerClientBySerialNumber, useIsUserAuthenticated } from "@/features/Devices/Network/smart_ems/services/smartems/hooks";
+import { DownloadOpenVPNConfiguration } from "@/features/Devices/Network/smart_ems/components/config/DownloadCertificate";
+import { useIsCertificateReadyForDownload } from "@/features/Devices/Network/smart_ems/hooks/useIsCertificateReadyForDowlnoad";
+import { getVpnEndpointCapacity, useGetUserVpnConnectionStatus, useGetVpnContainerClientByName, useGetVpnContainerClientBySerialNumber, useIsUserAuthenticated, useListUserCertificate } from "@/features/Devices/Network/smart_ems/services/smartems/hooks";
 import { SmartEmsVpnShortcut } from "@/features/Devices/Network/smart_ems/layouts/VpnShortcut";
 import { useAuth } from "@/auth";
 import { isForbidden } from "@/lib/errors";
@@ -28,6 +32,7 @@ export default function VpnPage({ deviceId }: { deviceId: string }) {
 
 function VpnContent({ deviceId, identity }: { deviceId: string; identity: string }) {
   const { data: endpointTypes } = useGetEndpointTypes();
+  const { data: device } = useGetDevice(deviceId);
   const networkScanEnabled = useNetworkScanEnabled();
   const showOnlineStatusColumn = networkScanEnabled !== false;
   const tableColumnCount = showOnlineStatusColumn ? 5 : 4;
@@ -61,9 +66,8 @@ function VpnContent({ deviceId, identity }: { deviceId: string; identity: string
 
     return { endpoint, nameValue, title, endpointStatus };
   });
-  const edgeGatewayStatus = isError ? undefined : endpointRows.find(({ endpoint, title }) =>
-    title.trim().toLocaleLowerCase() === "edge gateway" || endpoint.type_label?.trim().toLocaleLowerCase() === "edge gateway",
-  )?.endpointStatus;
+  const semsStatus = device?.connectionStatus?.sems;
+  const edgeGatewayStatus = semsStatus === "Connected" ? "online" : semsStatus === "Disconnected" ? "offline" : "unknown";
   const serialContainer = useGetVpnContainerClientBySerialNumber(deviceId);
   const namedContainer = useGetVpnContainerClientByName(deviceId);
   const vpnContainer = serialContainer.vpnContainerClient ?? namedContainer.vpnContainerClient;
@@ -119,8 +123,9 @@ function VpnContent({ deviceId, identity }: { deviceId: string; identity: string
                 : connectionState === "unauthorized" ? "Authorize SMART EMS to check your connection."
                   : connectionState === "unavailable" ? "Connection status unavailable."
                     : connectionState === "connected" ? "Your computer is connected."
-                      : "Your computer is not connected."}
+                      : "Your computer is not connected to the SEMS VPN. Connect using your OpenVPN client to access the gateway and endpoints. If needed, download and import your configuration first."}
             </p>
+            {connectionState === "disconnected" && <VpnConfigurationDownload />}
           </div>
         </div>
       </section>
@@ -142,7 +147,7 @@ function VpnContent({ deviceId, identity }: { deviceId: string; identity: string
                     </div>
                   </div>
                 </td>
-                {showOnlineStatusColumn && <td className="px-3 py-2"><EndpointOnlineStatus status={edgeGatewayStatus ?? "unknown"} /></td>}
+                {showOnlineStatusColumn && <td className="px-3 py-2"><EndpointOnlineStatus status={edgeGatewayStatus} /></td>}
                 <GatewayVpnShortcut deviceId={deviceId} tableCells />
               </tr>
             </tbody>
@@ -194,6 +199,28 @@ function VpnContent({ deviceId, identity }: { deviceId: string; identity: string
           </table>
         </div>
       </section>
+    </div>
+  );
+}
+
+function VpnConfigurationDownload() {
+  const { data, isLoading, isError } = useListUserCertificate();
+  const hasCertificate = useIsCertificateReadyForDownload(data);
+
+  if (!isLoading && !isError && hasCertificate) {
+    return <div className="mt-2 flex justify-end [&>button]:w-auto"><DownloadOpenVPNConfiguration /></div>;
+  }
+
+  const message = isLoading ? "Checking certificate..."
+    : isError ? "Could not check the VPN certificate."
+      : "A valid technician certificate is required. Contact your division administrator.";
+
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex justify-end">
+        <Button type="button" variant="outline" size="sm" disabled>Download OpenVPN configuration</Button>
+      </div>
+      <p className="text-xs text-muted-foreground" role="status">{message}</p>
     </div>
   );
 }

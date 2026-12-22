@@ -62,9 +62,6 @@ const columnHelper = createColumnHelper<DeviceDataDisplay>();
 // ids of the per-field metadata columns are "meta:<field key>"
 const METADATA_COLUMN_PREFIX = "meta:";
 
-const SORTABLE_METADATA_FIELDS = new Set(["city", "countrycode"]);
-const isSortableMetadataField = (key: string) => SORTABLE_METADATA_FIELDS.has(key.replace(/_/g, "").toLowerCase());
-
 const baseColumns: ColumnDef<DeviceDataDisplay, any>[] = [
   columnHelper.accessor("onlineStatusEdge", {
     cell: (info) => {
@@ -149,7 +146,7 @@ export default function DeviceList() {
       columnHelper.accessor((row) => formatMetadataValue(row.deviceMetadata[key]?.value, field) || undefined, {
         id: `meta:${key}`,
         header: () => field.label,
-        enableSorting: isSortableMetadataField(key),
+        enableSorting: true,
         sortingFn: "alphanumeric",
         // devices without a value stay at the bottom in both directions
         sortUndefined: "last",
@@ -190,7 +187,7 @@ export default function DeviceList() {
       columnVisibility,
     },
     defaultColumn: {
-      enableSorting: false,
+      enableSorting: true,
       size: 200,
       minSize: 50,
       maxSize: 500,

@@ -2,7 +2,7 @@ import "leaflet/dist/leaflet.css";
 import { MapContainer } from "react-leaflet";
 import { TileLayer } from "react-leaflet";
 import { Marker } from "react-leaflet";
-import { Popup, Tooltip as LeafletTooltip } from "react-leaflet";
+import { Popup } from "react-leaflet";
 import icon from "leaflet/dist/images/marker-icon.png";
 import iconShadow from "leaflet/dist/images/marker-shadow.png";
 import L from "leaflet";
@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import FilterDetails from "../features/Devices/FilterDetails";
 import useGetDevices from "@/generated/edge-administration/hooks/useGetDevices/useGetDevices";
 import { ErrorState, LoadingState } from "@/components/ui/page-state";
+import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
 
 const greenIcon = new L.Icon({
@@ -52,7 +53,7 @@ const DefaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
-const initialPosition: any = [50.861483790914974, 10.332054985593048];
+const initialPosition: L.LatLngExpression = [50.861483790914974, 10.332054985593048];
 
 interface DeviceMarker {
   lat: number;
@@ -61,7 +62,6 @@ interface DeviceMarker {
   status: string;
   customer?: string;
   description?: string;
-  metadata: Array<[string, string]>;
 }
 
 const deviceShouldBeDisplayed = (
@@ -163,9 +163,6 @@ export default function Dashboard() {
                 typeof customerValue === "string" ? customerValue : undefined,
               // The type for value from the API isn't string, but in practice it should always be a string or undefined, so we check the type before assigning to avoid runtime errors
               description: typeof device.deviceMetadata.description?.value === "string" ? device.deviceMetadata.description?.value : undefined,
-              metadata: Object.entries(device.deviceMetadata ?? {})
-                .filter(([, entry]) => entry?.value !== null && entry?.value !== undefined && entry?.value !== "")
-                .map(([key, entry]): [string, string] => [key, String(entry?.value)]),
             });
           }
         }
@@ -235,29 +232,15 @@ export default function Dashboard() {
             icon={item.status === "Connected" ? greenIcon : redIcon}
             position={[item.lat, item.lon]}
           >
-            <LeafletTooltip direction="top" sticky opacity={0.98}>
-              <div className="min-w-40 space-y-1 text-xs">
-                <button type="button" className="font-semibold text-blue-700 underline underline-offset-2" onClick={() => navigate(`/devices/${item.name}`)}>Device ID: {item.name}</button>
-                <div className="flex items-center gap-1.5 font-medium">
-                  <span className={`h-2 w-2 rounded-full ${item.status === "Connected" ? "bg-green-500" : "bg-red-500"}`} />
-                  {item.status === "Connected" ? "Online" : "Offline"}
-                </div>
-                {item.metadata.slice(0, 6).map(([key, value]) => (
-                  <div key={key} className="grid grid-cols-[auto_1fr] gap-2">
-                    <span className="text-slate-500">{key}:</span><span className="break-all font-medium">{value}</span>
-                  </div>
-                ))}
-              </div>
-            </LeafletTooltip>
             <Popup>
-              <div className="space-y-2">
+              <div className="space-y-2 [overflow-wrap:anywhere]">
                 <div><strong>Device ID:</strong> {item.name}</div>
                 <div><strong>Status:</strong> {item.status === "Connected" ? "Online" : "Offline"}</div>
                 {item.description && <div><strong>Description:</strong> {item.description}</div>}
                 {item.customer && <div><strong>Customer:</strong> {item.customer}</div>}
-                <button type="button" className="text-blue-700 underline" onClick={() => navigate(`/devices/${item.name}`)}>Open device</button>
+                <ConnectionStatusMini deviceId={item.name} />
+                <Button type="button" size="sm" onClick={() => navigate(`/devices/${item.name}`)}>Open device</Button>
               </div>
-              <ConnectionStatusMini deviceId={item.name}></ConnectionStatusMini>
             </Popup>
           </Marker>
         ))}
@@ -275,7 +258,7 @@ interface ConnectionStatusData {
 }
 
 export function ConnectionStatusMini({ deviceId }: { deviceId: string }) {
-  const { isLoading, isError, data, error } = useQuery<
+  const { isLoading, isError, data } = useQuery<
     ConnectionStatusData,
     Error
   >({
@@ -290,12 +273,12 @@ export function ConnectionStatusMini({ deviceId }: { deviceId: string }) {
       </div>
     );
 
-  if (isError) return <div className="text-sm text-destructive">Could not load the status: {getErrorMessage(error)}</div>;
+  if (isError) return <div className="text-sm text-destructive">Could not retrieve connection status.</div>;
 
   if (!data) return null;
 
   return (
-    <div>
+    <div className="flex flex-wrap gap-1.5">
       <Badge
         color={
           data.iotEdgeRuntime === "Connected"

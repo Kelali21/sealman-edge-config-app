@@ -40,6 +40,8 @@ Copy `env.local.example` to `.env.local` and fill in the values.
 | `VITE_WEBVNC_URI` | No | Base URL of the WebVNC API. Required for the WebVNC feature. |
 | `VITE_WEBVNC_API_KEY` | No | API key for the WebVNC API. |
 | `VITE_SEMS_API_URL` | Yes | Base URL of the Smart EMS API. |
+| `VITE_DOCS_URL` | Yes | URL for the Docs link in the application header. |
+| `VITE_HELP_URL` | Yes | URL for the Help link in the application header. |
 | `VITE_DEVICE_PASSWORD_ENABLED` | No | Set to `true` to enable the core device password UI. Disabled by default. |
 
 ### Authentication
