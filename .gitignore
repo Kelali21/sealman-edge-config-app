@@ -46,4 +46,3 @@ yarn-error.log*
 # cypress output
 /cypress/screenshots
 /cypress/videos
-src/features/Devices/DeviceInfo/DeviceInformation.test.tsx

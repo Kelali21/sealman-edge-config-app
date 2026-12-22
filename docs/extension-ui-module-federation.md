@@ -119,6 +119,7 @@ Where the bundle comes from is declared by an upstream of type **`ui`** (at most
 | `global` / `section` | Settings → Platform Types, as a card | `user` |
 | `global` / `page` | Own page `/x/<extension>/<path>` + side nav entry | `user`, `subPath` |
 | `device` / `tab` | Device tab `/devices/<id>/x/<extension>/<path>` | `user`, `deviceId`, `deviceTypeId`, `canEdit`, `subPath` |
+| `device` / `section` | Device **Info** tab, as a card below the built-in cards | `user`, `deviceId`, `deviceTypeId`, `canEdit` |
 | `endpoint` / `section` | Endpoint details page, as a card | device fields + `endpointId`, `endpointTypeId` |
 | `module` / `tab` | A tab appended to the module page's tab bar, `/devices/<id>/applications/<module>/x/<extension>/<path>` | device fields + `moduleId`, `moduleType`, `moduleVersion`, `subPath` |
 | `module` / `replace:config` | The module page's **Configuration** tab, instead of the built-in template view (the Raw JSON, History, Methods, Reported and Logs tabs stay) | device fields + `moduleId`, `moduleType`, `moduleVersion` |

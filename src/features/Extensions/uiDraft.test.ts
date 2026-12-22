@@ -166,6 +166,6 @@ describe("ui upstream and panels draft", () => {
       expect(outlet.label).toBeTruthy();
       expect(outlet.description).toBeTruthy();
     }
-    expect(SUPPORTED_OUTLETS).toHaveLength(8);
+    expect(SUPPORTED_OUTLETS).toHaveLength(9);
   });
 });
